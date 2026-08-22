@@ -154,7 +154,7 @@ The TUI is organized into three tabs, with the active tab highlighted in the hea
 Keyboard navigation:
 
 - `Tab` / `Shift+Tab` — cycle forward/backward through tabs
-- `Ctrl+C` — exit
+- `Ctrl+C` / `Ctrl+D` — exit (both restore the terminal cleanly)
 - `Ctrl+R` — refresh workspace status
 
 ### Command palette
