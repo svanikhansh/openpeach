@@ -5,7 +5,7 @@ OpenPeach is a Node.js and TypeScript CLI/TUI for reducing verbose Claude Code t
 It has two entry points:
 
 - `openpeach` launches the interactive terminal UI.
-- `peach` provides scriptable hook, stats, diagnostics, and local credential commands.
+- `peach` provides scriptable hook, stats, diagnostics, export, and local credential commands.
 
 ## Requirements
 
@@ -41,13 +41,15 @@ irm https://raw.githubusercontent.com/svanikhansh/OpenPeach/main/install.ps1 | i
 
 ### `openpeach`
 
-Launches the interactive TUI with workspace context, hook status, session statistics, quick commands, and a prompt.
+Launches the interactive TUI. See [TUI](#tui) below for tabs, the command palette, and keyboard navigation.
 
 ### `peach connect`
 
 Run this inside a Claude Code project to add OpenPeach's project-level `PostToolUse` hook to `.claude/settings.json`.
 
 The hook matches `Bash`, `Read`, and `Grep` output.
+
+On genuinely first use (when `~/.openpeach/` does not exist yet), a one-time welcome block explains what the hook does and what to try next. It is not shown again on later connects in other projects.
 
 ### `peach disconnect`
 
@@ -75,17 +77,23 @@ The default is a dry run. Add `--yes` to delete the listed files.
 
 Aggregates existing intervention logs from `~/.openpeach/sessions/*.jsonl` and prints a plain-text table with all-time and last-seven-days totals, averages, and per-tool breakdowns.
 
-Use JSON output for scripts and dashboards:
+### `peach export`
+
+Generates a shareable savings report (the "show your team what OpenPeach saved" artifact) as a standalone Markdown or JSON file, reusing the same session statistics engine as `peach stats`.
 
 ```bash
-peach stats --json
+# Markdown to stdout (default)
+peach export
+
+# JSON to stdout
+peach export --format json
+
+# Write to a file
+peach export --format md --out savings-report.md
+peach export --format json --out savings-report.json
 ```
 
-If no session logs exist, the command prints:
-
-```text
-No sessions recorded yet. Run `peach connect` in a project to get started.
-```
+If no session logs exist, the command prints a notice and exits non-zero.
 
 ### `peach doctor`
 
@@ -107,9 +115,51 @@ peach logout
 
 Internal hook handler invoked by Claude Code after matching tool calls. Users normally configure it with `peach connect` and do not run it manually.
 
-## TUI panels
+## Global flags
 
-The TUI includes a History panel showing the five most recent session summaries and a seven-day savings trend comparing the current seven days with the preceding seven days.
+Every command with human-readable output accepts `--json` for machine-parseable output — `status`, `doctor`, `sessions`, `connect`, `disconnect`, and `stats` all emit valid JSON when requested.
+
+```bash
+peach status --json
+peach doctor --json
+peach sessions --json
+```
+
+`peach --version` doubles as a fast one-line environment check. It reports the OpenPeach version, the detected Claude Code version, and whether it meets the minimum required for `updatedToolOutput` support:
+
+```bash
+peach --version
+# OpenPeach 0.2.0 ・ Claude Code 2.1.240 ・ minimum ok (needs >= 2.1.121)
+```
+
+`peach --help` (or `peach help`) prints the grouped, branded command reference with Setup, Usage, and Account sections. The same content is browsable inside the TUI's Help tab.
+
+## Color
+
+OpenPeach respects the `NO_COLOR` environment variable and a `--no-color` flag. When either is set, all brand colors and gradients fall back to plain text; icons (`✓ ✗ ⚠ ● ○ → ・`) still render uncolored. This matters for CI logs, piped output, and non-interactive shells.
+
+```bash
+NO_COLOR=1 peach doctor
+peach --no-color doctor
+```
+
+## TUI
+
+The TUI is organized into three tabs, with the active tab highlighted in the header bar:
+
+- **Overview** (default): banner, connection status, and the seven-day savings trend
+- **History**: the five most recent session summaries
+- **Help**: the same grouped command reference as `peach --help`, browsable without leaving the TUI
+
+Keyboard navigation:
+
+- `Tab` / `Shift+Tab` — cycle forward/backward through tabs
+- `Ctrl+C` — exit
+- `Ctrl+R` — refresh workspace status
+
+### Command palette
+
+Typing `/` in the prompt opens a filterable command palette: typed characters filter the command list live (prefix match on command name), arrow keys navigate, and Enter executes the selection. The numbered fast paths (`1`–`8`) still run commands directly.
 
 ## Hook behavior
 
@@ -127,12 +177,13 @@ For matching tool output over 2,000 characters, the hook:
 npm install
 npm run typecheck
 npm test
+npm run verify
 npm run build
 npm run dev
 npm run dev:cli
 ```
 
-The truncation harness uses realistic PostToolUse JSON fixtures in `test/fixtures/` and imports the production truncation function directly.
+The truncation harness uses realistic PostToolUse JSON fixtures in `test/fixtures/` and imports the production truncation function directly. The command suite spawns the built binary end-to-end, and the render suite asserts TUI tabs, palette filtering, the startup reveal, and NO_COLOR behavior.
 
 ## License
 

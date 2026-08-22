@@ -7,10 +7,10 @@ export function ShortcutBar() {
   const compact = (stdout.columns || 80) < 80;
   const rows = compact
     ? [
-        `${theme.accent('Ctrl+C')} Exit · ${theme.accent('Ctrl+R')} Refresh`,
-        `${theme.primary('/disconnect')} · ${theme.primary('/status')} · ${theme.primary('/sessions')} · ${theme.primary('/clean')}`,
+        `${theme.accent('Ctrl+C')} Exit ・ ${theme.accent('Ctrl+R')} Refresh ・ ${theme.accent('Tab')} Switch tab`,
+        `${theme.primary('/disconnect')} ・ ${theme.primary('/status')} ・ ${theme.primary('/sessions')} ・ ${theme.primary('/clean')}`,
       ]
-    : [`${theme.accent('Ctrl+C')} Exit · ${theme.accent('Ctrl+R')} Refresh · ${theme.primary('/disconnect')} · ${theme.primary('/status')} · ${theme.primary('/sessions')} · ${theme.primary('/clean')}`];
+    : [`${theme.accent('Ctrl+C')} Exit ・ ${theme.accent('Ctrl+R')} Refresh ・ ${theme.accent('Tab')} Switch tab ・ ${theme.primary('/disconnect')} ・ ${theme.primary('/status')} ・ ${theme.primary('/sessions')} ・ ${theme.primary('/clean')}`];
 
   return (
     <Box flexDirection="column" paddingTop={1}>

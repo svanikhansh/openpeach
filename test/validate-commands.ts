@@ -21,9 +21,9 @@ interface CliResult {
 
 async function runCli(
   args: string[],
-  options: { cwd: string; homeDir: string; input?: string }
+  options: { cwd: string; homeDir: string; input?: string; env?: Record<string, string> }
 ): Promise<CliResult> {
-  const env = { ...process.env, HOME: options.homeDir, USERPROFILE: options.homeDir };
+  const env = { ...process.env, HOME: options.homeDir, USERPROFILE: options.homeDir, ...(options.env ?? {}) };
   try {
     const result = await execFileAsync(process.execPath, [CLI, ...args], {
       cwd: options.cwd,
@@ -116,15 +116,20 @@ async function writeSessionLogs(homeDir: string): Promise<void> {
   await fs.utimes(oldPath, daysAgo(20), daysAgo(20));
 }
 
-async function testConnect(homeDir: string, projectDir: string): Promise<void> {
-  const freshProject = path.join(homeDir, 'fresh-project');
-  await fs.mkdir(path.join(freshProject, '.claude'), { recursive: true });
+async function testConnect(): Promise<void> {
+  // A genuinely clean HOME with no ~/.openpeach — first use of OpenPeach.
+  const freshHome = await makeTempDir('home-connect');
+  const firstProject = path.join(freshHome, 'first-project');
+  const secondProject = path.join(freshHome, 'second-project');
+  await fs.mkdir(path.join(firstProject, '.claude'), { recursive: true });
+  await fs.mkdir(path.join(secondProject, '.claude'), { recursive: true });
 
-  const connected = await runCli(['connect'], { cwd: freshProject, homeDir });
+  const connected = await runCli(['connect'], { cwd: firstProject, homeDir: freshHome });
   assert.match(connected.stdout, /OpenPeach hook connected successfully/);
+  assert.match(connected.stdout, /First run: the hook is now watching Bash, Read, and Grep output in this project\./);
   assert.equal(connected.exitCode, 0);
 
-  const settingsPath = path.join(freshProject, '.claude', 'settings.json');
+  const settingsPath = path.join(firstProject, '.claude', 'settings.json');
   const settings = JSON.parse(await fs.readFile(settingsPath, 'utf8')) as {
     hooks: { PostToolUse: Array<{ hooks: Array<{ command: string }> }> };
   };
@@ -133,8 +138,9 @@ async function testConnect(homeDir: string, projectDir: string): Promise<void> {
     1
   );
 
-  const second = await runCli(['connect'], { cwd: freshProject, homeDir });
+  const second = await runCli(['connect'], { cwd: firstProject, homeDir: freshHome });
   assert.match(second.stdout, /already connected/);
+  assert.doesNotMatch(second.stdout, /First run/);
   const afterSecond = JSON.parse(await fs.readFile(settingsPath, 'utf8')) as {
     hooks: { PostToolUse: Array<{ hooks: Array<{ command: string }> }> };
   };
@@ -142,12 +148,112 @@ async function testConnect(homeDir: string, projectDir: string): Promise<void> {
     afterSecond.hooks.PostToolUse[0].hooks.filter((hook) => hook.command === 'peach hook posttooluse').length,
     1
   );
-  console.log('  PASS connect: binary writes hook and stays idempotent across runs');
+
+  // A different project with the same HOME must NOT see the welcome again.
+  const otherProject = await runCli(['connect'], { cwd: secondProject, homeDir: freshHome });
+  assert.match(otherProject.stdout, /OpenPeach hook connected successfully/);
+  assert.doesNotMatch(otherProject.stdout, /First run/);
+
+  console.log('  PASS connect: binary writes hook, stays idempotent, and shows the first-run welcome only once');
+}
+
+async function testExport(homeDir: string, projectDir: string): Promise<void> {
+  const md = await runCli(['export'], { cwd: projectDir, homeDir });
+  assert.match(md.stdout, /# OpenPeach savings report/);
+  assert.match(md.stdout, /## All-time/);
+  assert.match(md.stdout, /## Sessions/);
+  assert.equal(md.exitCode, 0);
+
+  const json = await runCli(['export', '--format', 'json'], { cwd: projectDir, homeDir });
+  const parsed = JSON.parse(json.stdout) as { allTime: { sessions: number }; sessions: Array<{ sessionId: string }> };
+  assert.equal(parsed.allTime.sessions, 2);
+  assert.ok(parsed.sessions.map((session) => session.sessionId).includes('active-session'), 'export json must include the seeded session');
+
+  const outPath = path.join(homeDir, 'report.md');
+  const written = await runCli(['export', '--out', outPath], { cwd: projectDir, homeDir });
+  assert.match(written.stdout, /Saved md report to/);
+  assert.match(await fs.readFile(outPath, 'utf8'), /# OpenPeach savings report/);
+  console.log('  PASS export: md and json output plus --out file write');
+}
+
+async function testJsonFlags(): Promise<void> {
+  // A dedicated HOME keeps the session stats deterministic.
+  const freshHome = await makeTempDir('home-json');
+  const projectDir = await writeConnectedProject(path.join(freshHome, 'root'));
+  await writeSessionLogs(freshHome);
+
+  const status = await runCli(['status', '--json'], { cwd: projectDir, homeDir: freshHome });
+  const statusData = JSON.parse(status.stdout) as { connected: boolean; today: { interventions: number; tokensSaved: number } };
+  assert.equal(statusData.connected, true);
+  assert.equal(statusData.today.interventions, 1);
+  assert.equal(statusData.today.tokensSaved, 120);
+
+  const doctor = await runCli(['doctor', '--json'], { cwd: projectDir, homeDir: freshHome });
+  const doctorData = JSON.parse(doctor.stdout) as { checks: Array<{ name: string }>; summary: { passed: number; total: number } };
+  assert.equal(doctorData.checks.length, 8);
+  assert.equal(doctorData.summary.total, 8);
+
+  const sessions = await runCli(['sessions', '--json', '--limit', '1'], { cwd: projectDir, homeDir: freshHome });
+  const sessionsData = JSON.parse(sessions.stdout) as { sessions: Array<{ sessionId: string }> };
+  assert.equal(sessionsData.sessions.length, 1);
+  assert.equal(sessionsData.sessions[0].sessionId, 'active-session');
+
+  const freshProject = path.join(freshHome, 'connect-project');
+  await fs.mkdir(path.join(freshProject, '.claude'), { recursive: true });
+  const connect = await runCli(['connect', '--json'], { cwd: freshProject, homeDir: freshHome });
+  const connectData = JSON.parse(connect.stdout) as { connected: boolean; alreadyConnected: boolean };
+  assert.equal(connectData.connected, true);
+  assert.equal(connectData.alreadyConnected, false);
+
+  const disconnect = await runCli(['disconnect', '--json'], { cwd: freshProject, homeDir: freshHome });
+  const disconnectData = JSON.parse(disconnect.stdout) as { disconnected: boolean; removedHooks: number };
+  assert.equal(disconnectData.disconnected, true);
+  assert.equal(disconnectData.removedHooks, 1);
+  console.log('  PASS --json: status, doctor, sessions, connect, disconnect all emit parseable JSON');
+}
+
+async function testVersion(homeDir: string, projectDir: string): Promise<void> {
+  const result = await runCli(['--version'], { cwd: projectDir, homeDir });
+  assert.match(result.stdout, /OpenPeach 0\.2\.0/);
+  assert.match(result.stdout, /Claude Code/);
+  assert.match(result.stdout, /minimum/);
+  assert.equal(result.exitCode, 0);
+  console.log('  PASS version: --version reports Claude Code version and minimum status');
+}
+
+async function testNoColor(homeDir: string, projectDir: string): Promise<void> {
+  // Control: with FORCE_COLOR, output must contain escape codes.
+  const colored = await runCli(['doctor'], { cwd: projectDir, homeDir, env: { FORCE_COLOR: '1' } });
+  assert.ok(colored.stdout.includes('\u001b'), 'expected FORCE_COLOR control run to contain escape codes');
+
+  // NO_COLOR alone disables color even though the child stdout is not a TTY.
+  const noColorEnv = await runCli(['doctor'], { cwd: projectDir, homeDir, env: { NO_COLOR: '1' } });
+  assert.ok(!noColorEnv.stdout.includes('\u001b'), 'NO_COLOR=1 output must contain no escape codes');
+
+  // --no-color flag must win over FORCE_COLOR too.
+  const noColorFlag = await runCli(['--no-color', 'doctor'], { cwd: projectDir, homeDir, env: { FORCE_COLOR: '1' } });
+  assert.ok(!noColorFlag.stdout.includes('\u001b'), '--no-color output must contain no escape codes');
+  console.log('  PASS no-color: NO_COLOR=1 and --no-color strip all ANSI, icons preserved');
+}
+
+async function testHelp(): Promise<void> {
+  const homeDir = await makeTempDir('help-home');
+  for (const invocation of [['--help'], ['help']]) {
+    const result = await runCli(invocation, { cwd: process.cwd(), homeDir });
+    assert.equal(result.exitCode, 0);
+    assert.match(result.stdout, /Setup/);
+    assert.match(result.stdout, /Usage/);
+    assert.match(result.stdout, /Account/);
+    assert.match(result.stdout, /connect/);
+    assert.match(result.stdout, /doctor/);
+    assert.match(result.stdout, /whoami/);
+  }
+  console.log('  PASS help: peach --help and peach help print the grouped branded reference');
 }
 
 async function testStatus(homeDir: string, projectDir: string): Promise<void> {
   const connected = await runCli(['status'], { cwd: projectDir, homeDir });
-  assert.match(connected.stdout, /OpenPeach: connected · today: 1 interventions · 120 tokens saved/);
+  assert.match(connected.stdout, /OpenPeach: ● connected ・ today: 1 interventions ・ 120 tokens saved/);
   assert.equal(connected.exitCode, 0);
   console.log("  PASS status: binary prints connected project and today's savings");
 }
@@ -184,12 +290,12 @@ async function testClean(homeDir: string, projectDir: string): Promise<void> {
   const freshPath = path.join(homeDir, '.openpeach', 'sessions', 'active-session.jsonl');
 
   const dryRun = await runCli(['clean', '--older-than', '14'], { cwd: projectDir, homeDir });
-  assert.match(dryRun.stdout, /WOULD DELETE old-session\.jsonl/);
+  assert.match(dryRun.stdout, /old-session\.jsonl/);
   assert.match(dryRun.stdout, /Dry run only/);
   assert.equal(await exists(oldPath), true);
 
   const deleted = await runCli(['clean', '--older-than', '14', '--yes'], { cwd: projectDir, homeDir });
-  assert.match(deleted.stdout, /Deleted 1 session/);
+  assert.match(deleted.stdout, /Deleted 1 session log\./);
   assert.equal(await exists(oldPath), false);
   assert.equal(await exists(freshPath), true);
   assert.equal(deleted.exitCode, 0);
@@ -273,7 +379,7 @@ async function main() {
   const projectDir = await writeConnectedProject(root);
   await writeSessionLogs(homeDir);
 
-  await testConnect(homeDir, projectDir);
+  await testConnect();
   await testStatus(homeDir, projectDir);
   await testStats(homeDir, projectDir);
   await testSessions(homeDir, projectDir);
@@ -281,6 +387,11 @@ async function main() {
   await testDoctor(homeDir, projectDir);
   await testAuth(homeDir, projectDir);
   await testHookStdin(homeDir, projectDir);
+  await testHelp();
+  await testExport(homeDir, projectDir);
+  await testJsonFlags();
+  await testVersion(homeDir, projectDir);
+  await testNoColor(homeDir, projectDir);
   console.log('All command tests passed.');
 }
 

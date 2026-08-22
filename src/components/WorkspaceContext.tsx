@@ -5,7 +5,7 @@ import { execFileSync } from 'child_process';
 import { useHookState } from '../hooks/useHookState.js';
 import { useSessionHistory } from '../hooks/useSessionHistory.js';
 import { SessionStatsReport } from '../lib/session-stats.js';
-import { palette, theme } from '../theme.js';
+import { icons, palette } from '../brand.js';
 import { useTuiLoading } from '../hooks/useTuiLoading.js';
 
 interface WorkspaceContextValue {
@@ -111,16 +111,16 @@ export function WorkspaceContextDisplay() {
       </Text>
       <Text color={palette.muted}>
         {loading ? (
-          <>{theme.muted(` ● Reading workspace${loadingFrame}`)}</>
+          <><Text color={palette.muted}>{icons.connected} Reading workspace{loadingFrame}</Text></>
         ) : isConnected ? (
-          <>{theme.success(' ● Hook: Connected')}</>
+          <><Text color={palette.success}>{icons.connected} Hook: Connected</Text></>
         ) : (
-          <>{theme.muted(' ● Hook: Not connected (run peach connect)')}</>
+          <><Text color={palette.muted}>{icons.disconnected} Hook: Not connected (run peach connect)</Text></>
         )}
       </Text>
       {currentSessionId && (
         <Text color={palette.muted}>
-          Session: {currentSessionId.length > 8 ? currentSessionId.slice(0, 8) + '...' : currentSessionId} · Interventions: {sessionStats.interventions} · Tokens saved: ~{sessionStats.tokensSaved}
+          Session: {currentSessionId.length > 8 ? currentSessionId.slice(0, 8) + '...' : currentSessionId} ・ Interventions: {sessionStats.interventions} ・ Tokens saved: ~{sessionStats.tokensSaved}
         </Text>
       )}
     </Box>

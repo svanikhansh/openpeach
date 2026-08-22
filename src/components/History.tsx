@@ -1,7 +1,7 @@
 import React from 'react';
 import { Box, Text } from 'ink';
 import { formatSessionId, SessionStatsReport } from '../lib/session-stats.js';
-import { palette, theme } from '../theme.js';
+import { palette } from '../brand.js';
 
 function formatNumber(value: number): string {
   return value.toLocaleString('en-US');
@@ -18,9 +18,16 @@ function bars(value: number, maximum: number): string {
   return '#'.repeat(Math.max(1, Math.round((value / maximum) * 10)));
 }
 
-export function SavingsTrend({ report, loading = false }: { report: SessionStatsReport | null; loading?: boolean }) {
+export function SavingsTrend({ report, loading = false, focused = false }: { report: SessionStatsReport | null; loading?: boolean; focused?: boolean }) {
+  const borderColor = focused ? palette.primary : palette.muted;
+  const panel = (children: React.ReactNode) => (
+    <Box borderStyle="round" borderColor={borderColor} flexDirection="column" marginTop={1} paddingX={1}>
+      {children}
+    </Box>
+  );
+
   if (loading) {
-    return <Text color={palette.muted}>Savings trend: reading session history...</Text>;
+    return panel(<Text color={palette.muted}>Savings trend: reading session history...</Text>);
   }
   if (!report) return null;
 
@@ -28,43 +35,50 @@ export function SavingsTrend({ report, loading = false }: { report: SessionStats
   const prior = report.prior7Days.tokensSaved;
   const maximum = Math.max(current, prior);
 
-  return (
-    <Box flexDirection="column" marginTop={1}>
+  return panel(
+    <>
       <Text color={palette.primary}>Savings trend</Text>
       {report.allTime.interventions === 0 ? (
         <Text color={palette.muted}>No savings yet. Run `peach connect` to start recording.</Text>
       ) : (
         <>
-          <Text color={palette.muted}>This 7d  {theme.success(bars(current, maximum))} {formatNumber(current)} tokens</Text>
-          <Text color={palette.muted}>Prior 7d {theme.secondary(bars(prior, maximum))} {formatNumber(prior)} tokens ({formatDelta(current, prior)})</Text>
+          <Text color={palette.muted}>This 7d  <Text color={palette.success}>{bars(current, maximum)}</Text> {formatNumber(current)} tokens</Text>
+          <Text color={palette.muted}>Prior 7d <Text color={palette.secondary}>{bars(prior, maximum)}</Text> {formatNumber(prior)} tokens ({formatDelta(current, prior)})</Text>
         </>
       )}
-    </Box>
+    </>
   );
 }
 
-export function History({ report, loading = false }: { report: SessionStatsReport | null; loading?: boolean }) {
+export function History({ report, loading = false, focused = false }: { report: SessionStatsReport | null; loading?: boolean; focused?: boolean }) {
+  const borderColor = focused ? palette.primary : palette.muted;
+  const panel = (children: React.ReactNode) => (
+    <Box borderStyle="round" borderColor={borderColor} flexDirection="column" marginTop={1} paddingX={1}>
+      {children}
+    </Box>
+  );
+
   if (loading) {
-    return (
-      <Box flexDirection="column" marginTop={1}>
+    return panel(
+      <>
         <Text color={palette.primary}>History</Text>
         <Text color={palette.muted}>Reading session history...</Text>
-      </Box>
+      </>
     );
   }
 
   const sessions = report?.sessions.slice(0, 5) ?? [];
   if (!report || sessions.length === 0) {
-    return (
-      <Box flexDirection="column" marginTop={1}>
+    return panel(
+      <>
         <Text color={palette.primary}>History</Text>
         <Text color={palette.muted}>No sessions recorded yet. Run `peach connect` to get started.</Text>
-      </Box>
+      </>
     );
   }
 
-  return (
-    <Box flexDirection="column" marginTop={1}>
+  return panel(
+    <>
       <Text color={palette.primary}>History</Text>
       <Text color={palette.muted}>Session ID       Date        Interventions  Tokens saved</Text>
       {sessions.map((session) => (
@@ -72,6 +86,6 @@ export function History({ report, loading = false }: { report: SessionStatsRepor
           {formatSessionId(session.sessionId, 12).padEnd(16)} {session.date.padEnd(11)} {formatNumber(session.interventions).padStart(13)} {formatNumber(session.tokensSaved).padStart(13)}
         </Text>
       ))}
-    </Box>
+    </>
   );
 }

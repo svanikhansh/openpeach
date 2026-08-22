@@ -3,6 +3,7 @@ import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
 import { execFileSync } from 'child_process';
+import { brand, formatError, icons } from '../brand.js';
 
 const REQUIRED_NODE_MAJOR = 18;
 const REQUIRED_CLAUDE_VERSION = [2, 1, 121] as const;
@@ -38,7 +39,7 @@ export interface DoctorDependencies {
   checkWritable?: (directory: string) => Promise<boolean>;
 }
 
-function resolveCommand(command: string): string | null {
+export function resolveCommand(command: string): string | null {
   try {
     const resolver = process.platform === 'win32' ? 'where.exe' : 'which';
     return execFileSync(resolver, [command], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || null;
@@ -47,7 +48,7 @@ function resolveCommand(command: string): string | null {
   }
 }
 
-function runVersionCommand(command: string): string | null {
+export function runVersionCommand(command: string): string | null {
   try {
     return execFileSync(command, ['--version'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || null;
   } catch {
@@ -148,7 +149,7 @@ export async function collectChecks(overrides: DoctorDependencies = {}): Promise
   checks.push({
     name: 'Claude Code resolves and --version succeeds',
     passed: claudeResolved,
-    detail: claudeResolved ? `${claudePath} · ${claudeVersionOutput}` : 'claude was not found or --version failed',
+    detail: claudeResolved ? `${claudePath} ${icons.bullet} ${claudeVersionOutput}` : 'claude was not found or --version failed',
     fix: 'Install Claude Code and ensure `claude` is on PATH.',
   });
 
@@ -195,7 +196,7 @@ export async function collectChecks(overrides: DoctorDependencies = {}): Promise
   checks.push({
     name: 'OpenPeach PostToolUse hook is configured',
     passed: hookPassed,
-    detail: hookPassed ? 'Matcher Bash|Read|Grep · command peach hook posttooluse' : 'Expected OpenPeach PostToolUse entry was not found',
+    detail: hookPassed ? `Matcher Bash|Read|Grep ${icons.bullet} command peach hook posttooluse` : 'Expected OpenPeach PostToolUse entry was not found',
     fix: 'Run `peach connect` from the Claude Code project directory.',
   });
 
@@ -205,7 +206,7 @@ export async function collectChecks(overrides: DoctorDependencies = {}): Promise
   checks.push({
     name: 'peach and openpeach resolve on PATH',
     passed: binariesPassed,
-    detail: binariesPassed ? `${peachPath} · ${openPeachPath}` : 'peach or openpeach was not found on PATH',
+    detail: binariesPassed ? `${peachPath} ${icons.bullet} ${openPeachPath}` : 'peach or openpeach was not found on PATH',
     fix: 'Install OpenPeach globally or add its npm bin directory to PATH.',
   });
 
@@ -223,20 +224,25 @@ export async function collectChecks(overrides: DoctorDependencies = {}): Promise
 
 export const doctorCommand = new Command('doctor')
   .description('Check the local OpenPeach and Claude Code environment')
-  .action(async () => {
+  .option('--json', 'Print machine-readable JSON')
+  .action(async (options: { json?: boolean }) => {
     const checks = await collectChecks();
-    let passed = 0;
+    const passed = checks.filter((check) => check.passed).length;
+
+    if (options.json) {
+      console.log(JSON.stringify({ checks, summary: { passed, total: checks.length } }, null, 2));
+      if (passed !== checks.length) process.exitCode = 1;
+      return;
+    }
 
     for (const check of checks) {
       if (check.passed) {
-        passed++;
-        console.log(`✓ ${check.name}: ${check.detail}`);
+        console.log(brand.success(`${check.name}: ${check.detail}`));
       } else {
-        console.log(`✗ ${check.name}: ${check.detail}`);
-        console.log(`  Fix: ${check.fix}`);
+        console.log(formatError(`${check.name}: ${check.detail}`, check.fix));
       }
     }
 
-    console.log(passed === checks.length ? 'All checks passed — ready to use.' : `${passed}/${checks.length} checks passed`);
+    console.log(passed === checks.length ? brand.success('All checks passed — ready to use.') : brand.warning(`${passed}/${checks.length} checks passed`));
     if (passed !== checks.length) process.exitCode = 1;
   });

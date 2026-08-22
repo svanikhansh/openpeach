@@ -1,6 +1,7 @@
 import { Command } from 'commander';
 import { promises as fs } from 'fs';
 import path from 'path';
+import { brand, formatError } from '../brand.js';
 import { getSessionLogDir } from '../lib/session-stats.js';
 
 export interface CleanCandidate {
@@ -42,26 +43,36 @@ function formatDate(timestamp: number): string {
   return new Date(timestamp).toISOString();
 }
 
+function isValidDayCount(value: number): boolean {
+  return Number.isFinite(value) && value >= 0;
+}
+
 export const cleanCommand = new Command('clean')
   .description('Delete old OpenPeach session logs')
   .requiredOption('--older-than <days>', 'Age threshold in days')
   .option('--yes', 'Delete candidates without asking for confirmation')
   .action(async (options: { olderThan: string; yes?: boolean }) => {
     const days = Number(options.olderThan);
-    const candidates = await findCleanCandidates(days);
-
-    if (candidates.length === 0) {
-      console.log(`No session logs older than ${options.olderThan} days.`);
+    if (!isValidDayCount(days)) {
+      console.log(formatError('Invalid --older-than value.', 'Provide a non-negative number of days, e.g. --older-than 30.'));
+      process.exitCode = 1;
       return;
     }
 
-    console.log(`Session logs older than ${options.olderThan} days:`);
+    const candidates = await findCleanCandidates(days);
+
+    if (candidates.length === 0) {
+      console.log(brand.muted(`No session logs older than ${options.olderThan} days.`));
+      return;
+    }
+
+    console.log(brand.muted(`Session logs older than ${options.olderThan} days:`));
     for (const candidate of candidates) {
-      console.log(`  WOULD DELETE ${candidate.fileName} (${formatDate(candidate.modifiedAt)})`);
+      console.log(brand.arrow(`${candidate.fileName} (last modified ${formatDate(candidate.modifiedAt)})`));
     }
 
     if (!options.yes) {
-      console.log('Dry run only. Re-run with --yes to delete these files.');
+      console.log(brand.muted('Dry run only. Re-run with --yes to delete these files.'));
       return;
     }
 
@@ -71,8 +82,8 @@ export const cleanCommand = new Command('clean')
         await fs.unlink(candidate.filePath);
         deleted++;
       } catch {
-        console.error(`Unable to delete ${candidate.fileName}.`);
+        console.log(formatError(`Unable to delete ${candidate.fileName}.`, 'Check the file permissions and try again.'));
       }
     }
-    console.log(`Deleted ${deleted} session log${deleted === 1 ? '' : 's'}.`);
+    console.log(brand.success(`Deleted ${deleted} session log${deleted === 1 ? '' : 's'}.`));
   });

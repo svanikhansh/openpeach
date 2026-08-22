@@ -1,4 +1,5 @@
 import { Command } from 'commander';
+import { brand } from '../brand.js';
 import { aggregateSessionStats, SessionStatsReport } from '../lib/session-stats.js';
 
 function formatNumber(value: number): string {
@@ -58,11 +59,11 @@ export const statsCommand = new Command('stats')
     }
 
     if (report.allTime.sessions === 0) {
-      console.log('No sessions recorded yet. Run `peach connect` in a project to get started.');
+      console.log(brand.muted('No sessions recorded yet. Run `peach connect` in a project to get started.'));
       return;
     }
 
-    console.log(renderTable(report));
+    console.log(brand.primary(renderTable(report)));
   });
 
 export { formatPeriod, renderTable };

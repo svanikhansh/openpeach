@@ -1,7 +1,7 @@
 import { Command } from 'commander';
 import { promises as fs } from 'fs';
 import path from 'path';
-import chalk from 'chalk';
+import { brand } from '../brand.js';
 import { OPENPEACH_COMMAND, OPENPEACH_MATCHER, SettingsFile } from './connect.js';
 
 export interface DisconnectResult {
@@ -74,11 +74,18 @@ export async function disconnectProject(cwd = process.cwd()): Promise<Disconnect
 
 export const disconnectCommand = new Command('disconnect')
   .description('Disconnect OpenPeach hooks from the current Claude Code project')
-  .action(async () => {
+  .option('--json', 'Print machine-readable JSON')
+  .action(async (options: { json?: boolean }) => {
     const result = await disconnectProject();
-    console.log(result.disconnected ? chalk.green(result.message) : chalk.yellow(result.message));
+    if (options.json) {
+      console.log(JSON.stringify(result, null, 2));
+      return;
+    }
     if (result.disconnected) {
-      console.log(chalk.gray(`  Matcher: ${OPENPEACH_MATCHER}`));
-      console.log(chalk.gray(`  Command: ${OPENPEACH_COMMAND}`));
+      console.log(brand.success(result.message));
+      console.log(brand.indent(`Matcher: ${OPENPEACH_MATCHER}`));
+      console.log(brand.indent(`Command: ${OPENPEACH_COMMAND}`));
+    } else {
+      console.log(brand.warning(result.message));
     }
   });

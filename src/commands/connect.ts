@@ -2,7 +2,7 @@ import { Command } from 'commander';
 import { promises as fs } from 'fs';
 import path from 'path';
 import os from 'os';
-import chalk from 'chalk';
+import { brand, formatError, icons } from '../brand.js';
 
 export const OPENPEACH_MATCHER = 'Bash|Read|Grep';
 export const OPENPEACH_COMMAND = 'peach hook posttooluse';
@@ -105,17 +105,55 @@ export async function connectProject(cwd = process.cwd()): Promise<ConnectResult
     };
 }
 
+async function isFirstRun(): Promise<boolean> {
+  try {
+    await fs.stat(path.join(os.homedir(), '.openpeach'));
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+async function markFirstRunComplete(): Promise<void> {
+  await fs.mkdir(path.join(os.homedir(), '.openpeach'), { recursive: true });
+}
+
 export const connectCommand = new Command('connect')
   .description('Connect OpenPeach hooks to current Claude Code project')
-  .action(async () => {
-    const result = await connectProject();
-    const output = result.connected ? chalk.green(result.message) : chalk.yellow(result.message);
-    console.log(output);
-    if (result.connected) {
-      console.log(chalk.gray(`  Matcher: ${OPENPEACH_MATCHER}`));
-      console.log(chalk.gray(`  Command: ${OPENPEACH_COMMAND}`));
-      console.log(chalk.gray('  Scope: Project-level (.claude/settings.json)'));
-    } else {
+  .option('--json', 'Print machine-readable JSON')
+  .action(async (options: { json?: boolean }) => {
+    let result: ConnectResult;
+    try {
+      result = await connectProject();
+    } catch {
+      const failure = { connected: false, alreadyConnected: false, message: 'Failed to update .claude/settings.json.' };
+      console.log(options.json ? JSON.stringify(failure, null, 2) : formatError(failure.message, 'Check the file permissions and try again.'));
       process.exitCode = 1;
+      return;
+    }
+
+    if (!result.connected) {
+      console.log(options.json ? JSON.stringify(result, null, 2) : formatError('No .claude directory found.', 'Run `claude init` or create .claude/ first.'));
+      process.exitCode = 1;
+      return;
+    }
+
+    if (options.json) {
+      console.log(JSON.stringify(result, null, 2));
+      return;
+    }
+
+    console.log(result.alreadyConnected ? brand.connected(result.message) : brand.success(result.message));
+    console.log(brand.indent(`Matcher: ${OPENPEACH_MATCHER}`));
+    console.log(brand.indent(`Command: ${OPENPEACH_COMMAND}`));
+    console.log(brand.indent('Scope: Project-level (.claude/settings.json)'));
+
+    // First use of OpenPeach overall: show a one-time welcome, then record
+    // that ~/.openpeach exists so later connects skip it.
+    if (await isFirstRun()) {
+      await markFirstRunComplete();
+      console.log('');
+      console.log(brand.muted(`${icons.bullet} First run: the hook is now watching Bash, Read, and Grep output in this project.`));
+      console.log(brand.muted(`${icons.bullet} Next: run \`peach doctor\` to verify, then \`peach stats\` after some usage.`));
     }
   });

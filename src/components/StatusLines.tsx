@@ -14,7 +14,7 @@ export function StatusLines() {
 
   return (
     <Box flexDirection="column" paddingTop={1} paddingBottom={1}>
-      <Text color={palette.muted}>Version 0.1.0 · Commit dev-build</Text>
+      <Text color={palette.muted}>Version 0.2.0 ・ Commit dev-build</Text>
 
       <Box flexDirection="column" paddingTop={1}>
         <Text color={palette.accent}>
@@ -31,7 +31,7 @@ export function StatusLines() {
 
       <Box paddingTop={1} flexDirection="column">
         <Text color={palette.muted}>
-          Savings Engine: {loading ? theme.muted('Reading') : isConnected ? theme.success('Active') : theme.muted('Inactive')} · Tokens intercepted: {tokensSaved} · Interventions: {interventions}
+          Savings Engine: {loading ? theme.muted('Reading') : isConnected ? theme.success('Active') : theme.muted('Inactive')} ・ Tokens intercepted: {tokensSaved} ・ Interventions: {interventions}
         </Text>
         {loading ? (
           <Text color={palette.muted}>Reading session history{loading} </Text>
