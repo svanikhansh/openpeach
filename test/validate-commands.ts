@@ -116,6 +116,35 @@ async function writeSessionLogs(homeDir: string): Promise<void> {
   await fs.utimes(oldPath, daysAgo(20), daysAgo(20));
 }
 
+async function testConnect(homeDir: string, projectDir: string): Promise<void> {
+  const freshProject = path.join(homeDir, 'fresh-project');
+  await fs.mkdir(path.join(freshProject, '.claude'), { recursive: true });
+
+  const connected = await runCli(['connect'], { cwd: freshProject, homeDir });
+  assert.match(connected.stdout, /OpenPeach hook connected successfully/);
+  assert.equal(connected.exitCode, 0);
+
+  const settingsPath = path.join(freshProject, '.claude', 'settings.json');
+  const settings = JSON.parse(await fs.readFile(settingsPath, 'utf8')) as {
+    hooks: { PostToolUse: Array<{ hooks: Array<{ command: string }> }> };
+  };
+  assert.equal(
+    settings.hooks.PostToolUse[0].hooks.filter((hook) => hook.command === 'peach hook posttooluse').length,
+    1
+  );
+
+  const second = await runCli(['connect'], { cwd: freshProject, homeDir });
+  assert.match(second.stdout, /already connected/);
+  const afterSecond = JSON.parse(await fs.readFile(settingsPath, 'utf8')) as {
+    hooks: { PostToolUse: Array<{ hooks: Array<{ command: string }> }> };
+  };
+  assert.equal(
+    afterSecond.hooks.PostToolUse[0].hooks.filter((hook) => hook.command === 'peach hook posttooluse').length,
+    1
+  );
+  console.log('  PASS connect: binary writes hook and stays idempotent across runs');
+}
+
 async function testStatus(homeDir: string, projectDir: string): Promise<void> {
   const connected = await runCli(['status'], { cwd: projectDir, homeDir });
   assert.match(connected.stdout, /OpenPeach: connected · today: 1 interventions · 120 tokens saved/);
@@ -244,6 +273,7 @@ async function main() {
   const projectDir = await writeConnectedProject(root);
   await writeSessionLogs(homeDir);
 
+  await testConnect(homeDir, projectDir);
   await testStatus(homeDir, projectDir);
   await testStats(homeDir, projectDir);
   await testSessions(homeDir, projectDir);
