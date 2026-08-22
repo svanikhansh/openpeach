@@ -4,13 +4,16 @@ import path from 'path';
 import os from 'os';
 import chalk from 'chalk';
 
+export const OPENPEACH_MATCHER = 'Bash|Read|Grep';
+export const OPENPEACH_COMMAND = 'peach hook posttooluse';
+
 export interface ConnectResult {
   connected: boolean;
   alreadyConnected: boolean;
   message: string;
 }
 
-interface SettingsFile {
+export interface SettingsFile {
   hooks?: {
     PostToolUse?: Array<{
       matcher: string;
@@ -57,17 +60,14 @@ export async function connectProject(cwd = process.cwd()): Promise<ConnectResult
     if (!settings.hooks.PostToolUse) settings.hooks.PostToolUse = [];
 
     // Check if our hook already exists
-    const ourMatcher = 'Bash|Read|Grep';
-    const ourCommand = 'peach hook posttooluse';
-
     const existingEntry = settings.hooks.PostToolUse.find(
-      (entry) => entry.matcher === ourMatcher
+      (entry) => entry.matcher === OPENPEACH_MATCHER
     );
 
     let alreadyConnected = false;
     if (existingEntry) {
       const hasOurHook = existingEntry.hooks.some(
-        (h) => h.type === 'command' && h.command === ourCommand
+        (h) => h.type === 'command' && h.command === OPENPEACH_COMMAND
       );
       if (hasOurHook) {
         alreadyConnected = true;
@@ -85,12 +85,12 @@ export async function connectProject(cwd = process.cwd()): Promise<ConnectResult
     // Add our hook entry
     if (existingEntry) {
       // Merge into existing matcher entry
-      existingEntry.hooks.push({ type: 'command', command: ourCommand });
+      existingEntry.hooks.push({ type: 'command', command: OPENPEACH_COMMAND });
     } else {
       // Create new matcher entry
       settings.hooks.PostToolUse.push({
-        matcher: ourMatcher,
-        hooks: [{ type: 'command', command: ourCommand }],
+        matcher: OPENPEACH_MATCHER,
+        hooks: [{ type: 'command', command: OPENPEACH_COMMAND }],
       });
     }
 
@@ -112,8 +112,8 @@ export const connectCommand = new Command('connect')
     const output = result.connected ? chalk.green(result.message) : chalk.yellow(result.message);
     console.log(output);
     if (result.connected) {
-      console.log(chalk.gray('  Matcher: Bash|Read|Grep'));
-      console.log(chalk.gray('  Command: peach hook posttooluse'));
+      console.log(chalk.gray(`  Matcher: ${OPENPEACH_MATCHER}`));
+      console.log(chalk.gray(`  Command: ${OPENPEACH_COMMAND}`));
       console.log(chalk.gray('  Scope: Project-level (.claude/settings.json)'));
     } else {
       process.exitCode = 1;

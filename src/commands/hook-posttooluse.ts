@@ -3,6 +3,7 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import os from 'os';
 import { TRUNCATE_THRESHOLD, truncateOutput } from '../lib/truncate-output.js';
+import { readLocalTier, LocalTier } from '../lib/credentials.js';
 
 interface PostToolUsePayload {
   session_id: string;
@@ -23,6 +24,7 @@ interface LogEntry {
   original_chars: number;
   truncated_chars: number;
   tokens_saved_estimate: number;
+  tier: LocalTier;
 }
 
 const MAX_PAYLOAD_SIZE = 10 * 1024 * 1024; // 10MB max payload to prevent OOM
@@ -109,6 +111,7 @@ export const hookPostToolUseCommand = new Command('hook')
         }
 
         const tokensSaved = estimateTokensSaved(originalChars, truncatedChars);
+        const tier = await readLocalTier();
 
         // Log the intervention
         const logEntry: LogEntry = {
@@ -117,6 +120,7 @@ export const hookPostToolUseCommand = new Command('hook')
           original_chars: originalChars,
           truncated_chars: truncatedChars,
           tokens_saved_estimate: tokensSaved,
+          tier,
         };
 
         try {

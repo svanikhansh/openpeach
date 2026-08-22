@@ -3,6 +3,10 @@ import { Box, Text } from 'ink';
 import os from 'os';
 import { execFileSync } from 'child_process';
 import { useHookState } from '../hooks/useHookState.js';
+import { useSessionHistory } from '../hooks/useSessionHistory.js';
+import { SessionStatsReport } from '../lib/session-stats.js';
+import { palette, theme } from '../theme.js';
+import { useTuiLoading } from '../hooks/useTuiLoading.js';
 
 interface WorkspaceContextValue {
   cwd: string;
@@ -17,6 +21,8 @@ interface WorkspaceContextValue {
     lastIntervention: string | null;
   };
   currentSessionId: string | null;
+  history: SessionStatsReport | null;
+  loading: boolean;
 }
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
@@ -59,6 +65,7 @@ function getWorkspaceContext(): { cwd: string; branch: string; dirty: boolean } 
 export function WorkspaceContextProvider({ children }: { children: React.ReactNode }) {
   const hookState = useHookState();
   const [refreshToken, setRefreshToken] = useState(0);
+  const historyState = useSessionHistory(refreshToken);
   const [gitInfo, setGitInfo] = useState<{ cwd: string; branch: string; dirty: boolean } | null>(null);
 
   // Compute git info once on mount (async to avoid blocking render)
@@ -79,8 +86,10 @@ export function WorkspaceContextProvider({ children }: { children: React.ReactNo
       isConnected: hookState.isConnected,
       sessionStats: hookState.sessionStats,
       currentSessionId: hookState.currentSessionId,
+      history: historyState.report,
+      loading: hookState.loading || historyState.loading,
     }),
-    [gitInfo, hookState]
+    [gitInfo, historyState, hookState]
   );
 
   return (
@@ -91,27 +100,26 @@ export function WorkspaceContextProvider({ children }: { children: React.ReactNo
 }
 
 export function WorkspaceContextDisplay() {
-  const { cwd, branch, dirty, isConnected, sessionStats, currentSessionId } = useWorkspaceContext();
+  const { cwd, branch, dirty, isConnected, sessionStats, currentSessionId, loading } = useWorkspaceContext();
+  const loadingFrame = useTuiLoading(loading);
 
   return (
     <Box paddingTop={1}>
-      <Text dimColor color="white">
-        {cwd} [<Text color="#FF9671">git: {branch}</Text>
+      <Text color={palette.muted}>
+        {cwd} [<Text color={palette.primary}>git: {branch}</Text>
         {dirty ? ' *' : ''}]
       </Text>
-      <Text dimColor color="white">
-        {isConnected ? (
-          <>
-            <Text color="#FF9671"> ● Hook: Connected</Text>
-          </>
+      <Text color={palette.muted}>
+        {loading ? (
+          <>{theme.muted(` ● Reading workspace${loadingFrame}`)}</>
+        ) : isConnected ? (
+          <>{theme.success(' ● Hook: Connected')}</>
         ) : (
-          <>
-            <Text color="gray"> ● Hook: Not connected (run <Text color="#FF9671">peach connect</Text>)</Text>
-          </>
+          <>{theme.muted(' ● Hook: Not connected (run peach connect)')}</>
         )}
       </Text>
       {currentSessionId && (
-        <Text dimColor color="white">
+        <Text color={palette.muted}>
           Session: {currentSessionId.length > 8 ? currentSessionId.slice(0, 8) + '...' : currentSessionId} · Interventions: {sessionStats.interventions} · Tokens saved: ~{sessionStats.tokensSaved}
         </Text>
       )}

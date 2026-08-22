@@ -30,6 +30,7 @@ interface SessionStats {
 }
 
 interface HookState {
+  loading: boolean;
   projectPath: string | null;
   refresh: () => void;
   isConnected: boolean;
@@ -48,6 +49,7 @@ function getSessionLogDir(): string {
 export function useHookState(): HookState {
   const [refreshToken, setRefreshToken] = useState(0);
   const [state, setState] = useState<HookState>({
+    loading: true,
     projectPath: null,
     refresh: () => {},
     isConnected: false,
@@ -114,7 +116,7 @@ export function useHookState(): HookState {
         }
       }
 
-      setState((prev) => ({ ...prev, projectPath: found ? currentDir : null, isConnected }));
+      setState((prev) => ({ ...prev, loading: false, projectPath: found ? currentDir : null, isConnected }));
     };
 
     detectProject();

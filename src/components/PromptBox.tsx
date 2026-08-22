@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Box, Text, useInput, useStdin } from 'ink';
 import TextInput from 'ink-text-input';
+import { palette, theme } from '../theme.js';
 
 interface PromptBoxProps {
   onSubmit?: (query: string) => void;
@@ -14,22 +15,19 @@ function InteractivePrompt({ onSubmit, maxLength = 5000 }: { onSubmit?: (query: 
   useInput((input, key) => {
     if (key.return && query.trim().length > 0) {
       const trimmed = query.trim();
-      if (onSubmit) {
-        onSubmit(trimmed);
-      }
+      onSubmit?.(trimmed);
       setQuery('');
     }
   });
 
   const handleChange = (value: string) => {
-    // Sanitize: strip control characters, limit length
     const sanitized = value.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '').slice(0, maxLength);
     setQuery(sanitized);
   };
 
   return (
     <Box>
-      <Text color="white">{'> '}</Text>
+      <Text color={palette.accent}>{'> '}</Text>
       <TextInput value={query} onChange={handleChange} />
     </Box>
   );
@@ -41,21 +39,19 @@ export function PromptBox({ onSubmit, placeholder, maxLength = 5000 }: PromptBox
   return (
     <Box
       borderStyle="round"
-      borderColor="#FF9671"
+      borderColor={palette.primary}
       flexDirection="column"
       paddingX={1}
       marginTop={1}
       width="100%"
     >
-      <Text dimColor color="white">
-        {placeholder ?? '> Enter @ to mention files or / for commands'}
+      <Text color={palette.muted}>
+        {placeholder ?? `> Enter @ to mention files or ${theme.primary('/')} for commands`}
       </Text>
       {isRawModeSupported ? (
         <InteractivePrompt onSubmit={onSubmit} maxLength={maxLength} />
       ) : (
-        <Text dimColor color="white">
-          {'> (interactive input requires a TTY)'}
-        </Text>
+        <Text color={palette.muted}>{'> (interactive input requires a TTY)'}</Text>
       )}
     </Box>
   );

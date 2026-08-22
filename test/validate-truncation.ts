@@ -44,7 +44,14 @@ async function loadFixtures(): Promise<Fixture[]> {
       let importantLines: string[] = [];
       let shouldTruncate = output.length > TRUNCATE_THRESHOLD;
 
-      if (file.includes('test-suite-failure') || file.includes('pytest-output')) {
+      if (file.includes('test-suite-failure')) {
+        importantLines = [
+          'FAIL  tests/integration/api.test.ts',
+          'Expected: 201',
+          'Received: 500',
+          'Test Suites: 1 failed, 16 passed, 17 total'
+        ];
+      } else if (file.includes('pytest-output')) {
         importantLines = [
           'test_checkout_flow',
           'AssertionError: assert False == True'

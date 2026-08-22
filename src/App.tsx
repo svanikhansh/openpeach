@@ -7,8 +7,10 @@ import { QuickCommands } from './components/QuickCommands.js';
 import { PromptBox } from './components/PromptBox.js';
 import { ShortcutBar } from './components/ShortcutBar.js';
 import { connectProject } from './commands/connect.js';
+import { History, SavingsTrend } from './components/History.js';
+import { palette } from './theme.js';
 
-const QUICK_COMMANDS = ['/connect', '/stats', '/hooks', '/clear'];
+const QUICK_COMMANDS = ['/connect', '/disconnect', '/status', '/sessions', '/clean', '/stats', '/hooks', '/clear'];
 const MAX_ACTIVITY_ITEMS = 6;
 
 function ActivityFeed({ items }: { items: string[] }) {
@@ -17,7 +19,7 @@ function ActivityFeed({ items }: { items: string[] }) {
   return (
     <Box flexDirection="column" marginTop={1}>
       {items.map((item, index) => (
-        <Text key={`${item}-${index}`} color={index === items.length - 1 ? '#FFF4E6' : 'gray'}>
+        <Text key={`${item}-${index}`} color={index === items.length - 1 ? palette.accent : palette.muted}>
           {item}
         </Text>
       ))}
@@ -27,7 +29,7 @@ function ActivityFeed({ items }: { items: string[] }) {
 
 function TuiContent() {
   const { exit } = useApp();
-  const { isConnected, projectPath, sessionStats, currentSessionId, refresh } = useWorkspaceContext();
+  const { isConnected, projectPath, sessionStats, currentSessionId, refresh, history, loading } = useWorkspaceContext();
   const [activity, setActivity] = useState<string[]>([]);
 
   const addActivity = useCallback((message: string) => {
@@ -37,7 +39,7 @@ function TuiContent() {
   const handleCommand = useCallback(async (input: string) => {
     const command = input.trim().toLowerCase();
     const commandWithSlash = command.startsWith('/') ? command : `/${command}`;
-    const normalized = /^\/[1-4]$/.test(commandWithSlash)
+    const normalized = /^\/[1-8]$/.test(commandWithSlash)
       ? QUICK_COMMANDS[Number(commandWithSlash.slice(1)) - 1]
       : commandWithSlash;
 
@@ -55,6 +57,30 @@ function TuiContent() {
       } catch {
         addActivity('Unable to update .claude/settings.json.');
       }
+      return;
+    }
+
+    if (normalized === '/disconnect') {
+      addActivity('> /disconnect');
+      addActivity('Use `peach disconnect` from a shell to edit project settings.');
+      return;
+    }
+
+    if (normalized === '/status') {
+      addActivity('> /status');
+      addActivity(`OpenPeach: ${isConnected ? 'connected' : 'not connected'} · today: ${history?.today.interventions ?? 0} interventions · ${history?.today.tokensSaved ?? 0} tokens saved`);
+      return;
+    }
+
+    if (normalized === '/sessions') {
+      addActivity('> /sessions');
+      addActivity(`Recent sessions: ${history?.sessions.length ?? 0} logged`);
+      return;
+    }
+
+    if (normalized === '/clean') {
+      addActivity('> /clean');
+      addActivity('Use `peach clean --older-than <days>` from a shell to preview old logs.');
       return;
     }
 
@@ -77,12 +103,12 @@ function TuiContent() {
     }
 
     if (normalized.startsWith('/')) {
-      addActivity(`Unknown command: ${normalized}. Try /connect, /stats, /hooks, or /clear.`);
+      addActivity(`Unknown command: ${normalized}. Try /connect, /disconnect, /status, /sessions, /clean, /stats, /hooks, or /clear.`);
       return;
     }
 
     addActivity(`Prompt received: ${input.trim()}`);
-  }, [addActivity, currentSessionId, isConnected, projectPath, refresh, sessionStats]);
+  }, [addActivity, currentSessionId, history, isConnected, projectPath, refresh, sessionStats]);
 
   useInput((input, key) => {
     if (key.ctrl && input === 'c') {
@@ -112,6 +138,8 @@ function TuiContent() {
         <ActivityFeed items={activity} />
         <QuickCommands />
         <WorkspaceContextDisplay />
+        <SavingsTrend report={history} loading={loading} />
+        <History report={history} loading={loading} />
         <PromptBox onSubmit={handleCommand} />
         <ShortcutBar />
       </Box>

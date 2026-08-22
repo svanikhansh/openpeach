@@ -1,13 +1,13 @@
 import React from 'react';
-import { Box, Text } from 'ink';
-import gradient from 'gradient-string';
+import { Box, Text, useStdout } from 'ink';
+import { palette, theme } from '../theme.js';
 
 const PEACH_SUNSET = [
-  '#FFF4E6',
-  '#FFE3D1',
-  '#FF9671',
-  '#FF6F91',
-  '#845EC2',
+  palette.accent,
+  palette.surface,
+  palette.primary,
+  palette.pink,
+  palette.secondary,
 ];
 
 const BLOCK_FONT: Record<string, string[]> = {
@@ -81,36 +81,42 @@ const LABEL = 'OPENPEACH';
 function buildTextRows(): string[] {
   const rows: string[] = [];
   for (let r = 0; r < 7; r++) {
-    const parts: string[] = [];
-    for (const char of LABEL) {
-      parts.push(BLOCK_FONT[char][r]);
-    }
-    rows.push(parts.join(' '));
+    rows.push([...LABEL].map((char) => BLOCK_FONT[char][r]).join(' '));
   }
   return rows;
 }
 
 export function Banner() {
+  const { stdout } = useStdout();
+  const width = stdout.columns || 80;
+  const compact = width < 80;
+
+  if (compact) {
+    return (
+      <Box flexDirection="column" width="100%">
+        <Text color={palette.accent}>┌  {theme.gradient('OPENPEACH')}</Text>
+        <Text color={palette.muted}>└  Token-aware Claude Code hooks</Text>
+      </Box>
+    );
+  }
+
   const textRows = buildTextRows();
-  const leftIndent = ' ';
-  const coloredRows = textRows.map((row) => leftIndent + gradient(PEACH_SUNSET)(row));
+  const coloredRows = textRows.map((row) => theme.gradient(row));
 
   return (
     <Box flexDirection="column" width="100%">
       <Box justifyContent="space-between">
-        <Text color="white">┌  Welcome to OpenPeach</Text>
-        <Text color="white">┐</Text>
+        <Text color={palette.accent}>┌  Welcome to OpenPeach</Text>
+        <Text color={palette.accent}>┐</Text>
       </Box>
-
       <Box flexDirection="column" alignItems="flex-start">
         {coloredRows.map((line, index) => (
           <Text key={index}>{line}</Text>
         ))}
       </Box>
-
       <Box justifyContent="space-between">
-        <Text color="white">└</Text>
-        <Text color="white">CLI Version 0.0.1  </Text>
+        <Text color={palette.accent}>└</Text>
+        <Text color={palette.muted}>CLI Version 0.1.0  </Text>
       </Box>
     </Box>
   );

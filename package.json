@@ -1,6 +1,6 @@
 {
   "name": "openpeach",
-  "version": "0.0.2",
+  "version": "0.1.0",
   "description": "A modern terminal UI CLI framework powered by Ink, React, and TypeScript.",
   "type": "module",
   "main": "dist/cli.js",
@@ -10,6 +10,8 @@
   },
   "files": [
     "dist",
+    "install.sh",
+    "install.ps1",
     "README.md",
     "LICENSE"
   ],
@@ -20,7 +22,13 @@
     "build": "tsc",
     "postbuild": "node -e \"const fs=require('fs'); const content=fs.readFileSync('dist/cli.js','utf8'); if(!content.startsWith('#!/usr/bin/env node')){console.error('ERROR: dist/cli.js missing shebang'); process.exit(1);} console.log('✓ Shebang verified');\"",
     "typecheck": "tsc --noEmit",
-    "test": "tsx test/validate-truncation.ts",
+    "test": "npm run test:regression && npm run test:cli-surfaces && npm run test:fixtures && npm run test:commands && npm run test:render",
+    "test:regression": "tsx test/regression.ts",
+    "test:cli-surfaces": "tsx test/validate-cli-surfaces.ts",
+    "test:fixtures": "tsx test/validate-truncation.ts",
+    "test:commands": "tsx test/validate-commands.ts",
+    "test:render": "tsx test/render-tui.tsx",
+    "verify": "npm run typecheck && npm run build && npm test",
     "prepare": "npm run build"
   },
   "repository": {
@@ -45,6 +53,7 @@
     "gradient-string": "^3.0.0",
     "ink": "^5.0.0",
     "ink-text-input": "^6.0.0",
+    "openpeach": "^0.1.0",
     "react": "^18.3.1"
   },
   "devDependencies": {
