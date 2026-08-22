@@ -91,6 +91,11 @@ async function captureStartupFrames(): Promise<string[]> {
     stderr: terminal.stdout,
     patchConsole: false,
     exitOnCtrlC: false,
+    // debug writes every frame to stdout on each render instead of buffering
+    // to lastOutput, which is what CI mode does. Without this, GitHub Actions
+    // (CI=true) collapses the startup reveal into a single frame and the
+    // animation assertions cannot observe individual frames.
+    debug: true,
   });
 
   await new Promise((resolve) => setTimeout(resolve, REVEAL_TOTAL_MS + 300));
