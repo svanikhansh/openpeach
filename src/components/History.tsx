@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Text } from 'ink';
+import { Box, Static, Text } from 'ink';
 import { formatSessionId, SessionStatsReport } from '../lib/session-stats.js';
 import { palette } from '../brand.js';
 
@@ -77,15 +77,26 @@ export function History({ report, loading = false, focused = false }: { report: 
     );
   }
 
-  return panel(
+  // Session rows are finalized data that never change once logged, so they
+  // render through <Static> — Ink pins static content above the dynamic frame,
+  // so it is never re-rendered (no flicker) while the live savings counter
+  // updates elsewhere in the TUI. The bordered panel keeps the title and the
+  // column header, which describe the static rows above it.
+  return (
     <>
-      <Text color={palette.primary}>History</Text>
-      <Text color={palette.muted}>Session ID       Date        Interventions  Tokens saved</Text>
-      {sessions.map((session) => (
-        <Text key={session.sessionId} color={palette.accent}>
-          {formatSessionId(session.sessionId, 12).padEnd(16)} {session.date.padEnd(11)} {formatNumber(session.interventions).padStart(13)} {formatNumber(session.tokensSaved).padStart(13)}
-        </Text>
-      ))}
+      <Static items={sessions}>
+        {(session) => (
+          <Text key={session.sessionId} color={palette.accent}>
+            {formatSessionId(session.sessionId, 12).padEnd(16)} {session.date.padEnd(11)} {formatNumber(session.interventions).padStart(13)} {formatNumber(session.tokensSaved).padStart(13)}
+          </Text>
+        )}
+      </Static>
+      {panel(
+        <>
+          <Text color={palette.primary}>History</Text>
+          <Text color={palette.muted}>Session ID       Date        Interventions  Tokens saved</Text>
+        </>
+      )}
     </>
   );
 }

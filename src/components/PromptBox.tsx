@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Box, Text, useInput, useStdin } from 'ink';
+import React, { useCallback, useRef, useState } from 'react';
+import { Box, Text, useStdin } from 'ink';
 import TextInput from 'ink-text-input';
 import { CommandPalette, filterCommands } from './CommandPalette.js';
 import { palette, theme } from '../theme.js';
@@ -12,45 +12,55 @@ interface PromptBoxProps {
 
 function InteractivePrompt({ onSubmit, maxLength = 5000 }: { onSubmit?: (query: string) => void; maxLength?: number }) {
   const [query, setQuery] = useState('');
-  const [paletteIndex, setPaletteIndex] = useState(0);
+  // When the palette executes on a digit press, ink-select-input's built-in
+  // 1-9 selection fires first and ink-text-input then appends the digit to the
+  // query in the same keypress. The guard discards that stray append.
+  const executingRef = useRef(false);
 
   const paletteMode = query.startsWith('/') && query.length > 1;
   const filtered = paletteMode ? filterCommands(query) : [];
 
-  useInput((input, key) => {
-    if (paletteMode && filtered.length > 0) {
-      if (key.upArrow) {
-        setPaletteIndex((index) => Math.max(0, index - 1));
-        return;
-      }
-      if (key.downArrow) {
-        setPaletteIndex((index) => Math.min(filtered.length - 1, index + 1));
-        return;
-      }
-    }
+  const runCommand = useCallback((command: string) => {
+    executingRef.current = true;
+    // Reset the guard on the next tick so the *next* genuine keystroke is not
+    // swallowed (the stray append from this keypress arrives synchronously).
+    setTimeout(() => {
+      executingRef.current = false;
+    }, 0);
+    setQuery('');
+    onSubmit?.(command);
+  }, [onSubmit]);
 
-    if (key.return && query.trim().length > 0) {
-      const selected = paletteMode && filtered.length > 0
-        ? filtered[Math.min(paletteIndex, filtered.length - 1)]
-        : query.trim();
-      onSubmit?.(selected);
-      setQuery('');
-      setPaletteIndex(0);
+  const handleChange = useCallback((value: string) => {
+    if (executingRef.current) {
+      executingRef.current = false;
+      return;
     }
-  });
-
-  const handleChange = (value: string) => {
     const sanitized = value.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '').slice(0, maxLength);
     setQuery(sanitized);
-    setPaletteIndex(0);
-  };
+  }, [maxLength]);
+
+  const handleSubmit = useCallback((value: string) => {
+    const trimmed = value.trim();
+    if (trimmed.length === 0) return;
+    // ink-text-input's onSubmit fires on Enter *after* ink-select-input's
+    // onSelect (handlers run in registration order). When the palette has
+    // matches, the selection was already executed and the query cleared, so
+    // fall through only for the plain prompt or an unmatched palette query.
+    if (paletteMode && filtered.length > 0) return;
+    setQuery('');
+    onSubmit?.(trimmed);
+  }, [onSubmit, paletteMode, filtered.length]);
 
   return (
     <Box flexDirection="column">
-      {paletteMode && <CommandPalette query={query} selectedIndex={paletteIndex} />}
+      {paletteMode && <CommandPalette query={query} onSelect={runCommand} />}
       <Box>
         <Text color={palette.accent}>{'> '}</Text>
-        <TextInput value={query} onChange={handleChange} />
+        {/* ink-text-input is the single text-entry path: it handles character
+            input, cursor movement, backspace, and ignores arrows/Ctrl+C/Tab so
+            ink-select-input and the app-level shortcuts keep those keys. */}
+        <TextInput value={query} onChange={handleChange} onSubmit={handleSubmit} />
       </Box>
     </Box>
   );

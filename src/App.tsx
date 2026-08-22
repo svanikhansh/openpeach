@@ -144,7 +144,9 @@ function TuiContent() {
   }, [addActivity, currentSessionId, history, isConnected, projectPath, pushToast, refresh, sessionStats]);
 
   useInput((input, key) => {
-    if (key.ctrl && input === 'c') {
+    // useApp().exit() unmounts the Ink tree, which restores the terminal
+    // (cursor visible, raw mode off) — never process.exit() from the TUI.
+    if ((key.ctrl && input === 'c') || (key.ctrl && input === 'd')) {
       exit();
     }
 

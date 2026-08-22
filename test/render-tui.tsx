@@ -3,6 +3,7 @@ import assert from 'assert/strict';
 import React from 'react';
 import { PassThrough } from 'stream';
 import { render } from 'ink';
+import { App } from '../src/App.js';
 import { Banner } from '../src/components/Banner.js';
 import { TabBar, TabContent, TabId } from '../src/components/Tabs.js';
 import { CommandPalette } from '../src/components/CommandPalette.js';
@@ -11,7 +12,7 @@ import { ShortcutBar } from '../src/components/ShortcutBar.js';
 import { WorkspaceContextProvider } from '../src/components/WorkspaceContext.js';
 import { setColorEnabled } from '../src/brand.js';
 import { REVEAL_INTERVAL_MS, REVEAL_STEPS, REVEAL_TOTAL_MS, useStartupReveal } from '../src/hooks/useStartupReveal.js';
-import { aggregateSessionStats } from '../src/lib/session-stats.js';
+import { aggregateSessionStats, aggregateSessionStatsFromDirectory } from '../src/lib/session-stats.js';
 
 function createTerminal(columns: number, ttyStdin = true) {
   const stdout = new PassThrough() as PassThrough & { columns: number; rows: number };
@@ -140,6 +141,56 @@ async function main() {
   assert.equal(REVEAL_TOTAL_MS, 400, 'startup animation must stay under ~400ms');
   assert.equal(REVEAL_STEPS * REVEAL_INTERVAL_MS, REVEAL_TOTAL_MS);
 
+  // Ctrl+C and Ctrl+D must exit through useApp().exit() (which unmounts the
+  // Ink tree and restores the terminal: cursor visible, raw mode off) instead
+  // of a raw process.exit() that can leave the terminal broken. Pushing the
+  // keys must cause the app to exit cleanly rather than keep rendering.
+  for (const key of [Buffer.from('\u0003'), Buffer.from('\u0004')]) {
+    const terminal = createTerminal(120);
+    terminal.stdout.on('data', () => {});
+    const instance = render(<App />, {
+      stdout: terminal.stdout,
+      stdin: terminal.stdin,
+      stderr: terminal.stdout,
+      patchConsole: false,
+      exitOnCtrlC: false,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    terminal.stdin.push(key);
+    const exited = await Promise.race([
+      instance.waitUntilExit().then(() => true),
+      new Promise((resolve) => setTimeout(() => resolve(false), 1500)),
+    ]);
+    assert.ok(exited, `app must exit cleanly on ${key[0] === 3 ? 'Ctrl+C' : 'Ctrl+D'}`);
+  }
+
+  // Interactive palette: ink-select-input owns navigation (arrows, wraparound)
+  // and Enter; ink-text-input owns text entry; no hand-rolled key handling.
+  {
+    const submitted: string[] = [];
+    await renderPromptWithKeys([Buffer.from('/st'), Buffer.from('\u001b[B'), Buffer.from('\r')], (query) => submitted.push(query));
+    assert.deepEqual(submitted, ['/stats'], 'down arrow then Enter should select /stats');
+  }
+  {
+    const submitted: string[] = [];
+    // Up arrow from the top wraps to the last filtered item.
+    await renderPromptWithKeys([Buffer.from('/s'), Buffer.from('\u001b[A'), Buffer.from('\r')], (query) => submitted.push(query));
+    assert.deepEqual(submitted, ['/stats'], 'up arrow should wrap to the last palette item');
+  }
+  {
+    const submitted: string[] = [];
+    // Digit fast-select runs the Nth filtered command and must NOT leave the
+    // stray digit in the prompt (a second Enter would otherwise submit "2").
+    await renderPromptWithKeys([Buffer.from('/s'), Buffer.from('2'), Buffer.from('\r')], (query) => submitted.push(query));
+    assert.deepEqual(submitted, ['/sessions'], 'digit fast-select should execute the 2nd filtered command and clear the query');
+  }
+  {
+    const submitted: string[] = [];
+    // Plain text entry still submits through ink-text-input's onSubmit.
+    await renderPromptWithKeys([Buffer.from('hello world'), Buffer.from('\r')], (query) => submitted.push(query));
+    assert.deepEqual(submitted, ['hello world'], 'plain prompt entry should submit the typed text');
+  }
+
   const frames = await captureStartupFrames();
   assert.ok(frames.length >= 4, `expected several startup frames, got ${frames.length}`);
   const firstFrame = frames[0];
@@ -148,11 +199,24 @@ async function main() {
   assert.ok(glyphCount(firstFrame) < glyphCount(lastFrame), 'startup frames must reveal progressively more of the banner');
   assert.ok(lastFrame.includes('CLI Version'), 'final startup frame must show the complete banner');
 
-  // Palette filter: typing "st" narrows to /status and /stats.
-  const palette = await renderStatic(<CommandPalette query="/st" selectedIndex={0} />, 120);
+  // Palette filter: typing "st" narrows to /status and /stats. Selection and
+  // navigation are owned by ink-select-input, so the palette only needs the
+  // query and an onSelect callback.
+  const palette = await renderStatic(<CommandPalette query="/st" onSelect={() => {}} />, 120);
   assert.ok(palette.includes('/status'), 'palette missing /status for query "/st"');
   assert.ok(palette.includes('/stats'), 'palette missing /stats for query "/st"');
   assert.ok(!palette.includes('/connect'), 'palette should not show /connect for query "/st"');
+
+  // Populated history renders the session rows through <Static>, which Ink
+  // pins above the dynamic frame. Use the fixture logs so this is deterministic
+  // regardless of the machine's real ~/.openpeach state.
+  const fixtureReport = await aggregateSessionStatsFromDirectory(new URL('../test/fixtures/session-logs', import.meta.url).pathname);
+  const historyPopulated = await renderSnapshot('history', 120, true, fixtureReport);
+  assert.ok(historyPopulated.includes('Tokens saved'), 'history column header missing when populated');
+  assert.ok(historyPopulated.includes('History'), 'history panel title missing when populated');
+  // Each row carries a truncated session id (formatSessionId(..., 12) -> "id...").
+  const rowCount = (historyPopulated.match(/\.\.\./g) ?? []).length;
+  assert.ok(rowCount === fixtureReport.sessions.length, `history session rows missing from populated tab (got ${rowCount} of ${fixtureReport.sessions.length})`);
 
   // NO_COLOR / --no-color: brand color disabled means no SGR color escape
   // codes at all, while icons still render. (Ink's cursor-control sequences
@@ -182,6 +246,8 @@ async function main() {
   console.log(help);
   console.log('\n=== PALETTE FILTER "/st" ===');
   console.log(palette);
+  console.log('\n=== TAB: HISTORY (POPULATED, <Static> rows) ===');
+  console.log(historyPopulated);
   console.log('\n=== NO_COLOR OVERVIEW (raw, no color escapes expected) ===');
   console.log(rawColorless);
 }
@@ -192,6 +258,34 @@ async function renderStatic(element: React.ReactElement, columns: number): Promi
     .split('\n')
     .filter((line) => line.trim().length > 0)
     .join('\n');
+}
+
+// Drive a real PromptBox with simulated keypresses and collect everything it
+// submits. Verifies ink-select-input navigation (arrows with wraparound, Enter)
+// and ink-text-input entry work together, including the digit fast-select path.
+async function renderPromptWithKeys(keys: Buffer[], onSubmit: (query: string) => void): Promise<void> {
+  const terminal = createTerminal(120);
+  terminal.stdout.on('data', () => {});
+  const instance = render(
+    <WorkspaceContextProvider>
+      <PromptBox onSubmit={onSubmit} />
+    </WorkspaceContextProvider>,
+    {
+      stdout: terminal.stdout,
+      stdin: terminal.stdin,
+      stderr: terminal.stdout,
+      patchConsole: false,
+      exitOnCtrlC: false,
+    }
+  );
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  for (const key of keys) {
+    terminal.stdin.push(key);
+    await new Promise((resolve) => setTimeout(resolve, 60));
+  }
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  instance.unmount();
+  await new Promise((resolve) => setTimeout(resolve, 50));
 }
 
 async function renderRaw(element: React.ReactElement, columns: number, ttyStdin = true): Promise<string> {
