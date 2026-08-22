@@ -2,7 +2,8 @@ import { Command } from 'commander';
 import { promises as fs } from 'fs';
 import path from 'path';
 import os from 'os';
-import { brand, formatError, icons } from '../brand.js';
+import { brand, formatError, icons, palette } from '../brand.js';
+import { gumEnabled, gumStyle } from '../lib/gum.js';
 
 export const OPENPEACH_MATCHER = 'Bash|Read|Grep';
 export const OPENPEACH_COMMAND = 'peach hook posttooluse';
@@ -143,17 +144,24 @@ export const connectCommand = new Command('connect')
       return;
     }
 
-    console.log(result.alreadyConnected ? brand.connected(result.message) : brand.success(result.message));
-    console.log(brand.indent(`Matcher: ${OPENPEACH_MATCHER}`));
-    console.log(brand.indent(`Command: ${OPENPEACH_COMMAND}`));
-    console.log(brand.indent('Scope: Project-level (.claude/settings.json)'));
+    const g = gumEnabled();
+    if (result.alreadyConnected) {
+      console.log(g ? gumStyle(`${icons.connected} ${result.message}`, palette.warning, { bold: true }) : brand.connected(result.message));
+    } else {
+      console.log(g ? gumStyle(`${icons.success} ${result.message}`, palette.success, { bold: true }) : brand.success(result.message));
+    }
+    console.log(g ? gumStyle(`  Matcher: ${OPENPEACH_MATCHER}`, palette.muted) : brand.indent(`Matcher: ${OPENPEACH_MATCHER}`));
+    console.log(g ? gumStyle(`  Command: ${OPENPEACH_COMMAND}`, palette.muted) : brand.indent(`Command: ${OPENPEACH_COMMAND}`));
+    console.log(g ? gumStyle('  Scope: Project-level (.claude/settings.json)', palette.muted) : brand.indent('Scope: Project-level (.claude/settings.json)'));
 
     // First use of OpenPeach overall: show a one-time welcome, then record
     // that ~/.openpeach exists so later connects skip it.
     if (await isFirstRun()) {
       await markFirstRunComplete();
       console.log('');
-      console.log(brand.muted(`${icons.bullet} First run: the hook is now watching Bash, Read, and Grep output in this project.`));
-      console.log(brand.muted(`${icons.bullet} Next: run \`peach doctor\` to verify, then \`peach stats\` after some usage.`));
+      const firstRun = `${icons.bullet} First run: the hook is now watching Bash, Read, and Grep output in this project.`;
+      const next = `${icons.bullet} Next: run \`peach doctor\` to verify, then \`peach stats\` after some usage.`;
+      console.log(g ? gumStyle(firstRun, palette.muted) : brand.muted(firstRun));
+      console.log(g ? gumStyle(next, palette.muted) : brand.muted(next));
     }
   });

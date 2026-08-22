@@ -37,6 +37,8 @@ curl -fsSL https://raw.githubusercontent.com/svanikhansh/OpenPeach/main/install.
 irm https://raw.githubusercontent.com/svanikhansh/OpenPeach/main/install.ps1 | iex
 ```
 
+The npm `postinstall`, `install.sh`, and `install.ps1` also fetch [gum](https://github.com/charmbracelet/gum) (the charmbracelet CLI styling tool) next to the `peach` binaries so command output can render with gum's styles and tables. Gum is optional — set `OPENPEACH_NO_GUM=1` to skip it, and the CLI falls back to plain text whenever gum is absent or output is piped.
+
 ## Commands
 
 ### `openpeach`
@@ -136,6 +138,8 @@ peach --version
 
 ## Color
 
+OpenPeach's identity is a four-tone peach ramp — `#FF9A86` (emphasis), `#FFB399` (secondary), `#FFD6A6` (subdued text), and `#FFF0BE` (highlights) — applied across the CLI output and both TUIs.
+
 OpenPeach respects the `NO_COLOR` environment variable and a `--no-color` flag. When either is set, all brand colors and gradients fall back to plain text; icons (`✓ ✗ ⚠ ● ○ → ・`) still render uncolored. This matters for CI logs, piped output, and non-interactive shells.
 
 ```bash
@@ -143,23 +147,31 @@ NO_COLOR=1 peach doctor
 peach --no-color doctor
 ```
 
+When [gum](https://github.com/charmbracelet/gum) is installed and stdout is a real terminal, the CLI commands render through gum: `stats` and `sessions` get proper bordered tables, `doctor` gets status-colored checks, and confirmations render as bold peach lines. Everywhere else (pipes, CI, `--json`, `export`) the output is the exact same plain text — gum never changes what scripts parse.
+
 ## TUI
 
-The TUI is organized into three tabs, with the active tab highlighted in the header bar:
+The TUI is built with [Bubble Tea](https://github.com/charmbracelet/bubbletea) (Go) and styled with [Lip Gloss](https://github.com/charmbracelet/lipgloss) and [pterm](https://github.com/pterm/pterm) — the `openpeach` command runs the compiled binary at `tui/openpeach` (built with `npm run build:tui`), falling back to the Ink/React TUI when the binary isn't present.
 
-- **Overview** (default): banner, connection status, and the seven-day savings trend
-- **History**: the five most recent session summaries
-- **Help**: the same grouped command reference as `peach --help`, browsable without leaving the TUI
+When the current project isn't hooked up yet, the TUI opens a **setup wizard** (a [huh](https://github.com/charmbracelet/huh) form): confirm connecting the token-saving hook, pick which tools to intercept (Bash / Read / Grep), and the dashboard takes over — either with the hook live or with a skip note. Reopen it any time with `/setup`.
+
+The dashboard is organized into three tabs, with the active tab highlighted in the header bar:
+
+- **Overview** (default): a gradient `OpenPeach` wordmark with a 400ms left-to-right startup reveal (no ASCII art), connection status, a hero tokens-saved figure that sweeps the peach ramp (pterm RGB gradient), an all-time vs last-7-days stats table, and the seven-day savings trend rendered with progress bars
+- **History**: the five most recent session summaries in a table
+- **Help**: the same grouped command reference as `peach --help`, inside a scrollable viewport (`↑`/`↓`, `PgUp`/`PgDn`, `Home`/`End`)
+
+Ephemeral toasts confirm quick-command actions (e.g. `/connect`, `/status`, setup completion) for ~2 seconds.
 
 Keyboard navigation:
 
 - `Tab` / `Shift+Tab` — cycle forward/backward through tabs
 - `Ctrl+C` / `Ctrl+D` — exit (both restore the terminal cleanly)
-- `Ctrl+R` — refresh workspace status
+- `Ctrl+R` — refresh workspace status (a spinner runs while it reloads)
 
 ### Command palette
 
-Typing `/` in the prompt opens a filterable command palette: typed characters filter the command list live (prefix match on command name), arrow keys navigate, and Enter executes the selection. The numbered fast paths (`1`–`8`) still run commands directly.
+Typing `/` in the prompt opens a filterable command palette: typed characters filter the command list live (prefix match on command name), arrow keys navigate, and Enter executes the selection. The numbered fast paths (`1`–`8`) still run commands directly, and pressing a digit inside an open palette runs that entry immediately.
 
 ## Hook behavior
 
@@ -181,6 +193,9 @@ npm run verify
 npm run build
 npm run dev
 npm run dev:cli
+npm run build:tui   # compile the Bubble Tea TUI (requires Go)
+npm run tui         # run the Bubble Tea TUI from source
+npm run test:tui    # run the Go test suite (tui/)
 ```
 
 The truncation harness uses realistic PostToolUse JSON fixtures in `test/fixtures/` and imports the production truncation function directly. The command suite spawns the built binary end-to-end, and the render suite asserts TUI tabs, palette filtering, the startup reveal, and NO_COLOR behavior.

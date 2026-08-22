@@ -198,7 +198,9 @@ async function testBuildIntegrity() {
   };
   assert.equal((await fs.readFile(path.join(projectRoot, 'dist/cli.js'), 'utf8')).startsWith('#!/usr/bin/env node'), true);
   assert.equal(packageJson.bin?.peach, 'dist/cli.js');
-  assert.equal(packageJson.bin?.openpeach, 'dist/index.js');
+  assert.equal(packageJson.bin?.openpeach, 'bin/openpeach');
+  // The openpeach launcher must also be a shebang script.
+  assert.equal((await fs.readFile(path.join(projectRoot, 'bin/openpeach'), 'utf8')).startsWith('#!/usr/bin/env node'), true);
   for (const target of [packageJson.bin?.peach, packageJson.bin?.openpeach]) {
     assert.ok(target);
     assert.equal((await fs.stat(path.join(projectRoot, target))).isFile(), true);

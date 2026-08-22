@@ -1,8 +1,9 @@
 import { Command } from 'commander';
 import { promises as fs } from 'fs';
 import path from 'path';
-import { brand, formatError } from '../brand.js';
+import { brand, formatError, icons, palette } from '../brand.js';
 import { getSessionLogDir } from '../lib/session-stats.js';
+import { gumStyle } from '../lib/gum.js';
 
 export interface CleanCandidate {
   filePath: string;
@@ -62,17 +63,17 @@ export const cleanCommand = new Command('clean')
     const candidates = await findCleanCandidates(days);
 
     if (candidates.length === 0) {
-      console.log(brand.muted(`No session logs older than ${options.olderThan} days.`));
+      console.log(gumStyle(`No session logs older than ${options.olderThan} days.`, palette.muted));
       return;
     }
 
-    console.log(brand.muted(`Session logs older than ${options.olderThan} days:`));
+    console.log(gumStyle(`Session logs older than ${options.olderThan} days:`, palette.muted));
     for (const candidate of candidates) {
-      console.log(brand.arrow(`${candidate.fileName} (last modified ${formatDate(candidate.modifiedAt)})`));
+      console.log(gumStyle(`${icons.arrow} ${candidate.fileName} (last modified ${formatDate(candidate.modifiedAt)})`, palette.primary));
     }
 
     if (!options.yes) {
-      console.log(brand.muted('Dry run only. Re-run with --yes to delete these files.'));
+      console.log(gumStyle('Dry run only. Re-run with --yes to delete these files.', palette.muted));
       return;
     }
 
@@ -85,5 +86,5 @@ export const cleanCommand = new Command('clean')
         console.log(formatError(`Unable to delete ${candidate.fileName}.`, 'Check the file permissions and try again.'));
       }
     }
-    console.log(brand.success(`Deleted ${deleted} session log${deleted === 1 ? '' : 's'}.`));
+    console.log(gumStyle(`${icons.success} Deleted ${deleted} session log${deleted === 1 ? '' : 's'}.`, palette.success, { bold: true }));
   });

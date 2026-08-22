@@ -1,8 +1,9 @@
 import { Command } from 'commander';
 import { promises as fs } from 'fs';
 import path from 'path';
-import { icons } from '../brand.js';
+import { icons, palette } from '../brand.js';
 import { aggregateSessionStats } from '../lib/session-stats.js';
+import { gumStyle } from '../lib/gum.js';
 import { OPENPEACH_COMMAND, OPENPEACH_MATCHER, SettingsFile } from './connect.js';
 
 export async function isProjectConnected(cwd = process.cwd()): Promise<boolean> {
@@ -55,5 +56,5 @@ export const statusCommand = new Command('status')
       console.log(JSON.stringify(await getStatusData(), null, 2));
       return;
     }
-    console.log(await getStatusLine());
+    console.log(gumStyle(await getStatusLine(), palette.accent, { bold: true }));
   });

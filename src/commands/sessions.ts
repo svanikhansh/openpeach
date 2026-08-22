@@ -1,6 +1,7 @@
 import { Command } from 'commander';
-import { brand } from '../brand.js';
+import { brand, palette } from '../brand.js';
 import { aggregateSessionStats, formatSessionId, SessionSummary } from '../lib/session-stats.js';
+import { gumEnabled, gumStyle, gumTable } from '../lib/gum.js';
 
 function formatNumber(value: number): string {
   return value.toLocaleString('en-US');
@@ -31,8 +32,8 @@ export const sessionsCommand = new Command('sessions')
   .action(async (options: { limit: string; json?: boolean }) => {
     const limit = Number(options.limit);
     if (!Number.isInteger(limit) || limit < 1) {
-      console.log(brand.failure('Invalid --limit value.'));
-      console.log(brand.indent('Fix: provide a positive integer, e.g. --limit 5.'));
+      console.log(gumStyle('✗ Invalid --limit value.', palette.error));
+      console.log(gumStyle('  Fix: provide a positive integer, e.g. --limit 5.', palette.muted));
       process.exitCode = 1;
       return;
     }
@@ -42,7 +43,27 @@ export const sessionsCommand = new Command('sessions')
       console.log(JSON.stringify({ limit, sessions: report.sessions.slice(0, limit) }, null, 2));
       return;
     }
-    console.log(renderSessions(report.sessions, limit));
+
+    const selected = report.sessions.slice(0, limit);
+    if (selected.length === 0) {
+      console.log(gumStyle('No sessions recorded yet.', palette.muted));
+      return;
+    }
+
+    if (!gumEnabled()) {
+      console.log(renderSessions(report.sessions, limit));
+      return;
+    }
+
+    console.log(gumTable(
+      ['Session ID', 'Date', 'Interventions', 'Tokens saved'],
+      selected.map((session) => [
+        formatSessionId(session.sessionId),
+        session.date,
+        String(session.interventions),
+        String(session.tokensSaved),
+      ])
+    ));
   });
 
 export { formatNumber };

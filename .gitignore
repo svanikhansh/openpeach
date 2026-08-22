@@ -31,6 +31,9 @@ target/
 *.so
 *.class
 
+# Go TUI binary (build via npm run build:tui)
+tui/openpeach
+
 # Environment
 .env
 .env.local

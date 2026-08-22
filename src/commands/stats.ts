@@ -1,6 +1,7 @@
 import { Command } from 'commander';
-import { brand } from '../brand.js';
+import { brand, palette } from '../brand.js';
 import { aggregateSessionStats, SessionStatsReport } from '../lib/session-stats.js';
+import { gumEnabled, gumStyle, gumTable } from '../lib/gum.js';
 
 function formatNumber(value: number): string {
   return value.toLocaleString('en-US');
@@ -59,11 +60,47 @@ export const statsCommand = new Command('stats')
     }
 
     if (report.allTime.sessions === 0) {
-      console.log(brand.muted('No sessions recorded yet. Run `peach connect` in a project to get started.'));
+      console.log(gumStyle('No sessions recorded yet. Run `peach connect` in a project to get started.', palette.muted));
       return;
     }
 
-    console.log(brand.primary(renderTable(report)));
+    if (!gumEnabled()) {
+      console.log(brand.primary(renderTable(report)));
+      return;
+    }
+
+    // Gum path: styled title plus proper tables (only ever used on a TTY;
+    // piped output takes the plain-text branch above).
+    console.log(gumStyle('OpenPeach Session Statistics', palette.accent, { bold: true }));
+    console.log(gumTable(
+      ['Metric', 'All-time', 'Last 7 days'],
+      [
+        ['Sessions', formatNumber(report.allTime.sessions), formatNumber(report.last7Days.sessions)],
+        ['Interventions', formatNumber(report.allTime.interventions), formatNumber(report.last7Days.interventions)],
+        ['Tokens saved', formatNumber(report.allTime.tokensSaved), formatNumber(report.last7Days.tokensSaved)],
+        ['Average tokens saved/intervention', report.allTime.averageTokensSavedPerIntervention.toFixed(2), report.last7Days.averageTokensSavedPerIntervention.toFixed(2)],
+      ]
+    ));
+    console.log('');
+    console.log(gumStyle('By tool', palette.accent, { bold: true }));
+    const toolNames = Object.keys(report.byTool);
+    if (toolNames.length === 0) {
+      console.log(gumStyle('No tool interventions recorded.', palette.muted));
+    } else {
+      console.log(gumTable(
+        ['Tool', 'All-time interventions', 'All-time tokens', '7d interventions', '7d tokens'],
+        toolNames.map((toolName) => {
+          const tool = report.byTool[toolName];
+          return [
+            toolName,
+            String(tool.allTime.interventions),
+            String(tool.allTime.tokensSaved),
+            String(tool.last7Days.interventions),
+            String(tool.last7Days.tokensSaved),
+          ];
+        })
+      ));
+    }
   });
 
 export { formatPeriod, renderTable };

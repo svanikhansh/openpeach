@@ -1,7 +1,8 @@
 import { Command } from 'commander';
 import { promises as fs } from 'fs';
-import { brand, formatError } from '../brand.js';
+import { formatError, icons, palette } from '../brand.js';
 import { aggregateSessionStats, SessionStatsReport } from '../lib/session-stats.js';
+import { gumStyle } from '../lib/gum.js';
 
 export function renderMarkdown(report: SessionStatsReport, generatedAt = new Date().toISOString()): string {
   const lines: string[] = [];
@@ -64,7 +65,7 @@ export const exportCommand = new Command('export')
     if (options.out) {
       try {
         await fs.writeFile(options.out, output + '\n');
-        console.log(brand.success(`Saved ${format} report to ${options.out}.`));
+        console.log(gumStyle(`${icons.success} Saved ${format} report to ${options.out}.`, palette.success, { bold: true }));
       } catch {
         console.log(formatError(`Unable to write ${options.out}.`, 'Check the path and permissions and try again.'));
         process.exitCode = 1;

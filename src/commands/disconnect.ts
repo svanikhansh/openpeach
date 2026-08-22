@@ -1,7 +1,8 @@
 import { Command } from 'commander';
 import { promises as fs } from 'fs';
 import path from 'path';
-import { brand } from '../brand.js';
+import { brand, icons, palette } from '../brand.js';
+import { gumEnabled, gumStyle } from '../lib/gum.js';
 import { OPENPEACH_COMMAND, OPENPEACH_MATCHER, SettingsFile } from './connect.js';
 
 export interface DisconnectResult {
@@ -81,11 +82,12 @@ export const disconnectCommand = new Command('disconnect')
       console.log(JSON.stringify(result, null, 2));
       return;
     }
+    const g = gumEnabled();
     if (result.disconnected) {
-      console.log(brand.success(result.message));
-      console.log(brand.indent(`Matcher: ${OPENPEACH_MATCHER}`));
-      console.log(brand.indent(`Command: ${OPENPEACH_COMMAND}`));
+      console.log(g ? gumStyle(`${icons.success} ${result.message}`, palette.success, { bold: true }) : brand.success(result.message));
+      console.log(g ? gumStyle(`  Matcher: ${OPENPEACH_MATCHER}`, palette.muted) : brand.indent(`Matcher: ${OPENPEACH_MATCHER}`));
+      console.log(g ? gumStyle(`  Command: ${OPENPEACH_COMMAND}`, palette.muted) : brand.indent(`Command: ${OPENPEACH_COMMAND}`));
     } else {
-      console.log(brand.warning(result.message));
+      console.log(g ? gumStyle(`${icons.warning} ${result.message}`, palette.warning) : brand.warning(result.message));
     }
   });

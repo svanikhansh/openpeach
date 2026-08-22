@@ -18,25 +18,27 @@ function colorAllowed(): boolean {
 }
 
 // ── Palette ────────────────────────────────────────────────────────────────
-// Warm peach through pink to purple — the OpenPeach sunset identity.
+// The four-tone peach ramp — the OpenPeach identity. Semantic keys map onto
+// the ramp by depth: deepest #FF9A86 for emphasis/focus, #FFB399 for
+// secondary states, #FFD6A6 for subdued text, cream #FFF0BE for highlights.
 export const palette = {
-  primary: '#FF9671',
-  secondary: '#845EC2',
-  success: '#58D68D',
-  warning: '#F5C451',
-  error: '#FF6B6B',
-  muted: '#8A8F98',
-  accent: '#FFF4E6',
-  surface: '#FFE3D1',
-  pink: '#FF6F91',
-  neutral: '#D5D8DC',
+  primary: '#FF9A86',
+  secondary: '#FFB399',
+  success: '#FFB399',
+  warning: '#FFD6A6',
+  error: '#FF9A86',
+  muted: '#FFD6A6',
+  accent: '#FFF0BE',
+  surface: '#FFF0BE',
+  pink: '#FFB399',
+  neutral: '#FFD6A6',
 } as const;
 
 // ── Named gradients ────────────────────────────────────────────────────────
 // One place for gradient definitions instead of one-off calls per component.
 export type Gradient = (text: string) => string;
 
-const gradientPrimary = gradient([palette.accent, palette.surface, palette.primary, palette.pink, palette.secondary]);
+const gradientPrimary = gradient([palette.accent, palette.surface, palette.secondary, palette.primary]);
 const gradientSubtle = gradient([palette.surface, palette.primary]);
 
 export const gradients: { primary: Gradient; subtle: Gradient } = {

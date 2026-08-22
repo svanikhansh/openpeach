@@ -21,5 +21,17 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27'
+
       - name: Verify OpenPeach
         run: npm run verify
+
+      - name: Build and vet Go TUI
+        working-directory: tui
+        run: |
+          go build ./...
+          go vet ./...
+          go test ./...

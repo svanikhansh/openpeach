@@ -6,10 +6,12 @@
   "main": "dist/cli.js",
   "bin": {
     "peach": "dist/cli.js",
-    "openpeach": "dist/index.js"
+    "openpeach": "bin/openpeach"
   },
   "files": [
     "dist",
+    "bin",
+    "scripts",
     "install.sh",
     "install.ps1",
     "README.md",
@@ -22,7 +24,11 @@
     "build": "tsc",
     "postbuild": "node -e \"const fs=require('fs'); const content=fs.readFileSync('dist/cli.js','utf8'); if(!content.startsWith('#!/usr/bin/env node')){console.error('ERROR: dist/cli.js missing shebang'); process.exit(1);} console.log('✓ Shebang verified');\"",
     "typecheck": "tsc --noEmit",
-    "test": "npm run test:regression && npm run test:cli-surfaces && npm run test:fixtures && npm run test:commands && npm run test:render",
+    "postinstall": "node scripts/install-gum.mjs",
+    "build:tui": "cd tui && go build -o openpeach .",
+    "test:tui": "cd tui && go test ./...",
+    "tui": "cd tui && go run .",
+    "test": "npm run test:regression && npm run test:cli-surfaces && npm run test:fixtures && npm run test:commands && npm run test:render && npm run test:tui",
     "test:regression": "tsx test/regression.ts",
     "test:cli-surfaces": "tsx test/validate-cli-surfaces.ts",
     "test:fixtures": "tsx test/validate-truncation.ts",

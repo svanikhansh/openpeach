@@ -117,3 +117,58 @@ if (Test-CommandExists "peach") {
   Write-Host "Installation complete, but the 'peach' command is not in your PATH."
   Write-Host "You may need to reload your PowerShell session or add your global npm bin to PATH."
 }
+
+# Optional: fetch charmbracelet/gum next to the openpeach binaries so the CLI
+# commands can style their output on a TTY. Never fails the install; the CLI
+# falls back to plain text when gum is absent.
+function Install-Gum {
+  if (Test-CommandExists "gum") {
+    Write-Host "gum already installed: $(gum --version 2>$null)"
+    return
+  }
+  if ($env:OPENPEACH_NO_GUM) {
+    Write-Host "Skipping gum (OPENPEACH_NO_GUM is set)."
+    return
+  }
+
+  $isWindows = $env:OS -like "Windows*"
+  if (-not $isWindows) {
+    Write-Host "Skipping gum: unsupported OS."
+    return
+  }
+
+  $arch = $env:PROCESSOR_ARCHITECTURE
+  if ($arch -eq "AMD64") { $gumArch = "x86_64" }
+  elseif ($arch -eq "ARM64") { $gumArch = "arm64" }
+  else {
+    Write-Host "Skipping gum: unsupported architecture $arch."
+    return
+  }
+
+  $binDir = Split-Path -Parent (Get-Command peach -ErrorAction SilentlyContinue).Source
+  if (-not $binDir) { $binDir = $env:APPDATA + "\npm" }
+
+  Write-Host "Fetching gum (optional CLI styling)..."
+  try {
+    $release = Invoke-RestMethod -Uri "https://api.github.com/repos/charmbracelet/gum/releases/latest" -Headers @{ "User-Agent" = "openpeach-installer" } -TimeoutSec 20
+    $tag = $release.tag_name -replace "^v", ""
+    $url = "https://github.com/charmbracelet/gum/releases/download/v$tag/gum_${tag}_Windows_${gumArch}.zip"
+    $tmp = Join-Path $env:TEMP ("gum-install-" + [System.Guid]::NewGuid().ToString())
+    New-Item -ItemType Directory -Path $tmp | Out-Null
+    $zip = Join-Path $tmp "gum.zip"
+    Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing -TimeoutSec 60
+    Expand-Archive -Path $zip -DestinationPath $tmp -Force
+    $gumExe = Join-Path $tmp "gum.exe"
+    if (Test-Path $gumExe) {
+      Copy-Item -Force $gumExe (Join-Path $binDir "gum.exe")
+      Write-Host "gum $tag installed to $binDir\gum.exe"
+    } else {
+      Write-Host "Skipping gum: archive did not contain gum.exe."
+    }
+    Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
+  } catch {
+    Write-Host "Skipping gum: $($_.Exception.Message) (CLI still works in plain text)."
+  }
+}
+
+Install-Gum

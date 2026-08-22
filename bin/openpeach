@@ -1,0 +1,19 @@
+#!/usr/bin/env node
+// openpeach bin launcher: prefers the compiled Bubble Tea (Go) TUI at
+// tui/openpeach when it exists (built via `npm run build:tui`), and falls
+// back to the Ink/React TUI otherwise — so the command works everywhere
+// while the Go migration ships prebuilt binaries.
+import { existsSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const packageRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const goBinary = path.join(packageRoot, 'tui', 'openpeach');
+
+if (existsSync(goBinary)) {
+  const result = spawnSync(goBinary, process.argv.slice(2), { stdio: 'inherit' });
+  process.exit(result.status ?? 1);
+}
+
+await import('../dist/index.js');

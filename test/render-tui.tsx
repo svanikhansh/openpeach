@@ -195,7 +195,9 @@ async function main() {
   assert.ok(frames.length >= 4, `expected several startup frames, got ${frames.length}`);
   const firstFrame = frames[0];
   const lastFrame = frames[frames.length - 1];
-  const glyphCount = (frame: string) => frame.split('\n').filter((line) => line.includes('█')).join('').length;
+  // The ASCII-art block font is gone; the reveal sweeps the gradient wordmark,
+  // so progressive frames differ in total visible glyphs.
+  const glyphCount = (frame: string) => frame.replace(/\s/g, '').length;
   assert.ok(glyphCount(firstFrame) < glyphCount(lastFrame), 'startup frames must reveal progressively more of the banner');
   assert.ok(lastFrame.includes('CLI Version'), 'final startup frame must show the complete banner');
 

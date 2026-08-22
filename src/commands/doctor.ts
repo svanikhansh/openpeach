@@ -3,7 +3,8 @@ import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
 import { execFileSync } from 'child_process';
-import { brand, formatError, icons } from '../brand.js';
+import { brand, formatError, icons, palette } from '../brand.js';
+import { gumEnabled, gumStyle } from '../lib/gum.js';
 
 const REQUIRED_NODE_MAJOR = 18;
 const REQUIRED_CLAUDE_VERSION = [2, 1, 121] as const;
@@ -235,14 +236,24 @@ export const doctorCommand = new Command('doctor')
       return;
     }
 
+    const g = gumEnabled();
     for (const check of checks) {
       if (check.passed) {
-        console.log(brand.success(`${check.name}: ${check.detail}`));
+        console.log(g
+          ? gumStyle(`${icons.success} ${check.name}: ${check.detail}`, palette.success)
+          : brand.success(`${check.name}: ${check.detail}`));
       } else {
-        console.log(formatError(`${check.name}: ${check.detail}`, check.fix));
+        console.log(g
+          ? gumStyle(`${icons.failure} ${check.name}: ${check.detail}`, palette.error)
+          : formatError(`${check.name}: ${check.detail}`, check.fix));
+        if (g && check.fix) {
+          console.log(gumStyle(`  Fix: ${check.fix}`, palette.muted));
+        }
       }
     }
 
-    console.log(passed === checks.length ? brand.success('All checks passed — ready to use.') : brand.warning(`${passed}/${checks.length} checks passed`));
+    console.log(passed === checks.length
+      ? (g ? gumStyle(`${icons.success} All checks passed — ready to use.`, palette.success) : brand.success('All checks passed — ready to use.'))
+      : (g ? gumStyle(`${icons.warning} ${passed}/${checks.length} checks passed`, palette.warning) : brand.warning(`${passed}/${checks.length} checks passed`)));
     if (passed !== checks.length) process.exitCode = 1;
   });
