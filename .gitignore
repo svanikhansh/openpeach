@@ -47,3 +47,6 @@ coverage/
 tmp/
 temp/
 *.tmp
+go/dist/
+go/cmd/peach/testdata/
+go/peach

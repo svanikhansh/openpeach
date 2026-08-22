@@ -1,75 +1,19 @@
 {
   "name": "openpeach",
-  "version": "0.3.0",
-  "description": "A modern terminal UI CLI framework powered by Ink, React, and TypeScript.",
-  "type": "module",
-  "main": "dist/cli.js",
+  "version": "1.0.0",
+  "description": "Token-aware hooks for Claude Code — Go runtime, no Node.js needed",
   "bin": {
-    "peach": "dist/cli.js",
-    "openpeach": "bin/openpeach"
+    "peach": "bin/postinstall.js",
+    "openpeach": "bin/postinstall.js"
   },
-  "files": [
-    "dist",
-    "bin",
-    "scripts",
-    "install.sh",
-    "install.ps1",
-    "README.md",
-    "LICENSE"
-  ],
   "scripts": {
-    "dev": "tsx src/index.tsx",
-    "start": "tsx src/index.tsx",
-    "dev:cli": "tsx src/cli.ts",
-    "build": "tsc",
-    "postbuild": "node -e \"const fs=require('fs'); const content=fs.readFileSync('dist/cli.js','utf8'); if(!content.startsWith('#!/usr/bin/env node')){console.error('ERROR: dist/cli.js missing shebang'); process.exit(1);} console.log('✓ Shebang verified');\"",
-    "typecheck": "tsc --noEmit",
-    "postinstall": "node scripts/install-gum.mjs",
-    "build:tui": "cd tui && go build -o openpeach .",
-    "test:tui": "cd tui && go test ./...",
-    "tui": "cd tui && go run .",
-    "test": "npm run test:regression && npm run test:cli-surfaces && npm run test:fixtures && npm run test:commands && npm run test:render && npm run test:tui",
-    "test:regression": "tsx test/regression.ts",
-    "test:cli-surfaces": "tsx test/validate-cli-surfaces.ts",
-    "test:fixtures": "tsx test/validate-truncation.ts",
-    "test:commands": "tsx test/validate-commands.ts",
-    "test:render": "tsx test/render-tui.tsx",
-    "verify": "npm run typecheck && npm run build && npm test",
-    "prepare": "npm run build"
+    "postinstall": "node bin/postinstall.js"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/svanikhansh/OpenPeach.git"
   },
-  "keywords": [
-    "cli",
-    "terminal",
-    "ink",
-    "react",
-    "typescript"
-  ],
-  "license": "Apache-2.0",
-  "publishConfig": {
-    "access": "public"
-  },
-  "dependencies": {
-    "chalk": "^5.3.0",
-    "commander": "^12.1.0",
-    "figlet": "^1.7.0",
-    "gradient-string": "^3.0.0",
-    "ink": "^5.0.0",
-    "ink-select-input": "^6.2.0",
-    "ink-text-input": "^6.0.0",
-    "react": "^18.3.1"
-  },
-  "devDependencies": {
-    "@types/figlet": "^1.5.8",
-    "@types/node": "^22.20.1",
-    "@types/react": "^18.3.3",
-    "tsx": "^4.16.2",
-    "typescript": "^5.5.4"
-  },
-  "engines": {
-    "node": ">=18.0.0"
-  }
+  "keywords": ["claude-code", "token", "hooks", "tui"],
+  "author": "svanikhansh",
+  "license": "MIT"
 }
